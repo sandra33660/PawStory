@@ -40,7 +40,7 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
       await supabase.auth.resetPasswordForEmail(user?.email);
       Alert.alert('Email envoyé !', 'Un lien pour changer votre mot de passe a été envoyé à ' + user?.email);
     } catch (e) {
-      Alert.alert('Erreur', 'Impossible d'envoyer l'email');
+      Alert.alert("Erreur", "Impossible d'envoyer l'email");
     }
   };
 
