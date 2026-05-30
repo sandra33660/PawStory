@@ -42,6 +42,7 @@ export default function Journal() {
   const [animalName, setAnimalName] = useState('votre animal');
   const [photo, setPhoto] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
   const [formKey, setFormKey] = useState(0);
  
   const pickImage = async () => {
@@ -88,6 +89,20 @@ export default function Journal() {
   };
  
   const handleSave = async () => {
+    if (editingEntry) {
+      try {
+        await supabase.from('journal_entries').update({
+          title,
+          content: text,
+          emoji: selectedEmoji,
+        }).eq('id', editingEntry.id);
+        setEntries(entries.map(e => e.id === editingEntry.id ? { ...e, title, content: text, emoji: selectedEmoji } : e));
+        setEditingEntry(null);
+        setShowForm(false);
+        setTitle(''); setText(''); setSelectedEmoji('🐾'); setPhoto(null);
+      } catch (e) { Alert.alert('Erreur', e.message); }
+      return;
+    }
     if (!title.trim()) return;
     setSaving(true);
     try {
@@ -166,6 +181,7 @@ export default function Journal() {
           setText('');
           setSelectedEmoji('🐾');
           setPhoto(null);
+          setEditingEntry(null);
         }}
         backLabel="✕ Annuler"
       />
@@ -248,6 +264,19 @@ export default function Journal() {
             </View>
             {e.content ? <Text style={globalStyles.memoryText}>{e.content}</Text> : null}
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  setEditingEntry(e);
+                  setTitle(e.title || '');
+                  setText(e.content || '');
+                  setSelectedEmoji(e.emoji || '🐾');
+                  setPhoto(null);
+                  setFormKey(k => k + 1);
+                  setShowForm(true);
+                }}
+                style={{ backgroundColor: '#EEF4FF', borderRadius: 10, padding: 8, paddingHorizontal: 14 }}>
+                <Text style={{ fontSize: 13, color: '#5B8DEF' }}>✏️ Modifier</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => shareEntry(e)}
                 style={{ backgroundColor: '#f0f0f0', borderRadius: 10, padding: 8, paddingHorizontal: 14 }}>

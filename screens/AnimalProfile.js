@@ -39,7 +39,9 @@ export default function AnimalProfile({ onGuide }) {
  
   const getAge = (birthdate) => {
     if (!birthdate) return null;
-    return Math.floor((Date.now() - new Date(birthdate).getTime()) / (1000 * 60 * 60 * 24 * 365));
+    const months = Math.floor((Date.now() - new Date(birthdate).getTime()) / (1000 * 60 * 60 * 24 * 30));
+    if (months < 12) return months + ' mois';
+    return Math.floor(months / 12);
   };
  
   const getHumanAge = (birthdate, species) => {
@@ -137,7 +139,7 @@ const createAnimal = async () => {
             )}
           </View>
           <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.primary }]} onPress={createAnimal}>
-            <Text style={globalStyles.btnText}>Créer 🐾 TEST</Text>
+            <Text style={globalStyles.btnText}>🐾 Créer le profil</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[globalStyles.btnOutline, { borderColor: colors.primary, marginTop: 8 }]} onPress={() => setCreateMode(false)}>
             <Text style={[globalStyles.btnOutlineText, { color: colors.primary }]}>Annuler</Text>
@@ -161,7 +163,7 @@ const createAnimal = async () => {
     ['🐾', 'Espèce', animal.species],
     ['💝', 'Surnom', animal.nickname],
     ['🐕', 'Race', animal.breed],
-    ['🎂', 'Naissance', animal.birthdate],
+    ['🎂', 'Naissance', formatDateFR(animal.birthdate)],
     ['⚖️', 'Poids', animal.weight ? `${animal.weight} kg` : null],
     ['🏥', 'Vétérinaire', animal.vet_name],
     ['📞', 'Téléphone', animal.vet_phone],
@@ -271,7 +273,7 @@ const uploadAnimalPhoto = async (uri) => {
               </TouchableOpacity>
             </View>
             <Text style={{ color: colors.whiteAlpha80, fontSize: 14 }}>
-              {animal.breed || animal.species}{age ? ` · ${age} ans` : ''}
+              {animal.breed || animal.species}{age !== null ? ` · ${typeof age === 'string' ? age : age + ' ans'}` : ''}
             </Text>
             {humanAge && (
               <View style={globalStyles.ageBadge}>
@@ -296,7 +298,7 @@ const uploadAnimalPhoto = async (uri) => {
         </TouchableOpacity>
         <TouchableOpacity style={{ alignItems: 'center' }} onPress={onGuide}>
           <Text style={{ fontSize: 18 }}>🐾</Text>
-          <Text style={globalStyles.statVal}>{age ? age.toString() : '?'}</Text>
+          <Text style={globalStyles.statVal}>{age !== null ? age.toString() : '?'}</Text>
           <Text style={globalStyles.statLabel}>Années</Text>
         </TouchableOpacity>
       </View>

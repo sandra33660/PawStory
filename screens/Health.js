@@ -37,6 +37,7 @@ export default function Health() {
       if (animals && animals.length > 0) {
         setAnimalName(animals[0].name);
         const { data } = await supabase.from('health_reminders').select('*').eq('animal_id', animals[0].id).order('due_date', { ascending: true });
+        if (data) setDone(data.filter(r => r.is_done).map(r => r.id));
         if (data) setReminders(data);
       }
     } catch (e) { console.error(e); }
@@ -73,7 +74,11 @@ export default function Health() {
     setSaving(false);
   };
  
-  const toggleDone = (id) => setDone(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  const toggleDone = async (id) => {
+    const nowDone = !done.includes(id);
+    setDone(prev => nowDone ? [...prev, id] : prev.filter(i => i !== id));
+    await supabase.from('health_reminders').update({ is_done: nowDone }).eq('id', id);
+  };
   const isUrgent = (due_date) => {
     if (!due_date) return false;
     return new Date(due_date) - new Date() < 1000 * 60 * 60 * 24 * 3;

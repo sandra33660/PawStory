@@ -35,6 +35,15 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
     );
   };
 
+  const handleChangePassword = async () => {
+    try {
+      await supabase.auth.resetPasswordForEmail(user?.email);
+      Alert.alert('Email envoyé !', 'Un lien pour changer votre mot de passe a été envoyé à ' + user?.email);
+    } catch (e) {
+      Alert.alert('Erreur', 'Impossible d'envoyer l'email');
+    }
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     onLogout();
@@ -77,7 +86,13 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
         </View>
 
         <TouchableOpacity
-          style={[globalStyles.btn, { backgroundColor: colors.urgent, marginTop: 32 }]}
+          style={[globalStyles.btn, { backgroundColor: colors.primaryLight, marginTop: 32 }]}
+          onPress={handleChangePassword}>
+          <Text style={[globalStyles.btnText, { color: colors.primary }]}>🔑 Changer mon mot de passe</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[globalStyles.btn, { backgroundColor: colors.urgent, marginTop: 12 }]}
           onPress={handleLogout}>
           <Text style={globalStyles.btnText}>🚪 Se déconnecter</Text>
         </TouchableOpacity>
