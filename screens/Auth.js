@@ -60,7 +60,7 @@ export default function Auth({ mode, onSuccess, onBack }) {
           {error ? <Text style={globalStyles.errorText}>{error}</Text> : null}
  
           <TextInput style={globalStyles.input} placeholder="Email" placeholderTextColor={colors.textDisabled} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-          <View style={{ position: 'relative' }}>
+          <View style={{ position: 'relative', width: '100%' }}>
             <TextInput style={globalStyles.input} placeholder="Mot de passe" placeholderTextColor={colors.textDisabled} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} />
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)}
               style={{ position: 'absolute', right: 16, top: 16 }}>
