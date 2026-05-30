@@ -36,10 +36,7 @@ export default function Auth({ mode, onSuccess, onBack }) {
       <Text style={{ fontSize: 60, marginBottom: 24 }}>📧</Text>
       <Text style={{ fontSize: 22, color: colors.textDark, marginBottom: 12, textAlign: 'center' }}>Vérifiez votre email !</Text>
       <Text style={{ fontSize: 15, color: colors.textMedium, textAlign: 'center', lineHeight: 24, marginBottom: 32 }}>
-        Un email de confirmation a été envoyé à {'
-'}<Text style={{ color: colors.primary, fontWeight: '600' }}>{email}</Text>{'
-
-'}Cliquez sur le lien dans l'email pour activer votre compte.
+        Un lien de confirmation a été envoyé. Cliquez dessus pour activer votre compte.
       </Text>
       <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.primary, width: '80%' }]} onPress={() => onBack()}>
         <Text style={globalStyles.btnText}>← Retour à la connexion</Text>
