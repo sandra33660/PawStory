@@ -17,15 +17,17 @@ export const scheduleReminderNotification = async (reminder) => {
   if (!reminder.due_date) return null;
 
   const dueDate = new Date(reminder.due_date);
-  dueDate.setHours(9, 0, 0, 0);
-
   const now = new Date();
+
+  if (dueDate <= now) return null;
+
   const secondsUntilDue = Math.floor((dueDate - now) / 1000);
-  const secondsUntilDayBefore = secondsUntilDue - 86400 + (18 - 9) * 3600;
 
-  if (secondsUntilDue <= 0) return null;
+  // Notif la veille même heure
+  const dayBefore = new Date(dueDate);
+  dayBefore.setDate(dayBefore.getDate() - 1);
+  const secondsUntilDayBefore = Math.floor((dayBefore - now) / 1000);
 
-  // Notif la veille à 18h
   if (secondsUntilDayBefore > 0) {
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -37,7 +39,6 @@ export const scheduleReminderNotification = async (reminder) => {
     });
   }
 
-  // Notif le jour J à 9h
   const id = await Notifications.scheduleNotificationAsync({
     content: {
       title: '🐾 Rappel santé',

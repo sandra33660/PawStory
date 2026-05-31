@@ -19,6 +19,8 @@ export default function Health() {
   const [type, setType] = useState('Vaccin');
   const [dueDate, setDueDate] = useState(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [dueTime, setDueTime] = useState(null);
   const [repeat, setRepeat] = useState('');
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState([]);
@@ -55,7 +57,11 @@ export default function Health() {
           animal_id: animals[0].id,
           title: title.trim(),
           type,
-          due_date: dueDate ? toSupabaseDate(dueDate) : null,
+          due_date: dueDate ? (() => {
+            const d = new Date(dueDate);
+            if (dueTime) { d.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0); }
+            return d.toISOString();
+          })() : null,
         };
         const { data: inserted } = await supabase.from('health_reminders').insert({...newReminder,
           repeat_every_days: repeat ? parseInt(repeat) : null,
@@ -127,6 +133,23 @@ export default function Health() {
             {dueDate ? formatDateFR(toSupabaseDate(dueDate)) : 'Sélectionner une date...'}
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity style={[globalStyles.input, { marginTop: 8 }]} onPress={() => setShowTimePicker(true)}>
+          <Text style={{ color: dueTime ? colors.textDark : colors.textDisabled, fontSize: 15 }}>
+            {dueTime ? `${dueTime.getHours().toString().padStart(2,'0')}:${dueTime.getMinutes().toString().padStart(2,'0')}` : 'Sélectionner une heure...'}
+          </Text>
+        </TouchableOpacity>
+        {showTimePicker && (
+          <DateTimePicker
+            value={dueTime || new Date()}
+            mode="time"
+            display="default"
+            onChange={(event, time) => {
+              setShowTimePicker(false);
+              if (time) setDueTime(time);
+            }}
+          />
+        )}
+
         {showDatePicker && (
           <DateTimePicker
             value={dueDate || new Date()}
