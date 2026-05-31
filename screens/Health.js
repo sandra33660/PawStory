@@ -67,9 +67,14 @@ export default function Health() {
         const { data: inserted } = await supabase.from('health_reminders').insert({...newReminder,
           repeat_every_days: repeat ? parseInt(repeat) : null,
         }).select();
-        Alert.alert('Debug', 'inserted: ' + JSON.stringify(inserted));
         if (inserted && inserted[0]) {
-          const notifId = await scheduleReminderNotification(inserted[0]);
+          const reminderWithTime = { ...inserted[0] };
+          if (dueTime && reminderWithTime.due_date) {
+            const d = new Date(reminderWithTime.due_date);
+            d.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0);
+            reminderWithTime.due_date = d.toISOString();
+          }
+          const notifId = await scheduleReminderNotification(reminderWithTime);
           if (notifId) {
             await supabase.from('health_reminders').update({ notification_id: notifId }).eq('id', inserted[0].id);
           }
