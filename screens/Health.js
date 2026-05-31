@@ -67,6 +67,7 @@ export default function Health() {
         const { data: inserted } = await supabase.from('health_reminders').insert({...newReminder,
           repeat_every_days: repeat ? parseInt(repeat) : null,
         }).select();
+        Alert.alert('Debug', 'inserted: ' + JSON.stringify(inserted));
         if (inserted && inserted[0]) {
           const notifId = await scheduleReminderNotification(inserted[0]);
           if (notifId) {
