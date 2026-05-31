@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { supabase } from '../lib/supabase';
+import * as Notifications from 'expo-notifications';
 import { requestPermissions, scheduleReminderNotification, cancelNotification } from '../utils/notifications';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { formatDateFR, toSupabaseDate } from '../utils/dateUtils';
@@ -226,6 +227,16 @@ export default function Health() {
           );
         })}
  
+        <TouchableOpacity style={[globalStyles.btn, { backgroundColor: '#888', marginTop: 8 }]}
+          onPress={async () => {
+            await Notifications.scheduleNotificationAsync({
+              content: { title: '🐾 Test', body: 'Notif dans 5 secondes !', sound: true },
+              trigger: { seconds: 5 },
+            });
+            Alert.alert('Notif programmée', 'Dans 5 secondes !');
+          }}>
+          <Text style={globalStyles.btnText}>🔔 Tester notif (5 sec)</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.health, marginTop: 16 }]} onPress={() => {
           setTitle('');
           setDueDate(null);
