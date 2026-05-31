@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { supabase } from '../lib/supabase';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
@@ -61,7 +61,7 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
         <Text style={{ color: 'white', fontSize: 28, fontWeight: '300' }}>Mon profil</Text>
       </View>
 
-      <View style={{ padding: 24 }}>
+      <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 60 }}>
         <View style={{ alignItems: 'center', marginBottom: 32 }}>
           <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
             <Text style={{ fontSize: 36 }}>👤</Text>
@@ -115,7 +115,7 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
           Conformément au RGPD, vous avez le droit de supprimer toutes vos données personnelles.
           Cette action est irréversible.
         </Text>
-      </View>
+      </ScrollView>
     </View>
   );
 }

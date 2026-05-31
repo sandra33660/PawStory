@@ -263,7 +263,7 @@ export default function Journal() {
               </View>
             </View>
             {e.content ? <Text style={globalStyles.memoryText}>{e.content}</Text> : null}
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, marginTop: 8 }}>
               <TouchableOpacity
                 onPress={() => {
                   setEditingEntry(e);
