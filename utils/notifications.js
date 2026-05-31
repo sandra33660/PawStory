@@ -15,37 +15,38 @@ export const requestPermissions = async () => {
 
 export const scheduleReminderNotification = async (reminder) => {
   if (!reminder.due_date) return null;
-  
-  const date = new Date(reminder.due_date);
-  date.setHours(9, 0, 0, 0);
-  
-  if (date <= new Date()) return null;
-  
+
+  const dueDate = new Date(reminder.due_date);
+  dueDate.setHours(9, 0, 0, 0);
+
+  const now = new Date();
+  const secondsUntilDue = Math.floor((dueDate - now) / 1000);
+  const secondsUntilDayBefore = secondsUntilDue - 86400 + (18 - 9) * 3600;
+
+  if (secondsUntilDue <= 0) return null;
+
   // Notif la veille à 18h
-  const dayBefore = new Date(date);
-  dayBefore.setDate(dayBefore.getDate() - 1);
-  dayBefore.setHours(18, 0, 0, 0);
-  
-  if (dayBefore > new Date()) {
+  if (secondsUntilDayBefore > 0) {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: '🐾 Rappel demain !',
         body: reminder.title,
         sound: true,
       },
-      trigger: { date: dayBefore },
+      trigger: { seconds: secondsUntilDayBefore },
     });
   }
 
+  // Notif le jour J à 9h
   const id = await Notifications.scheduleNotificationAsync({
     content: {
       title: '🐾 Rappel santé',
       body: reminder.title,
       sound: true,
     },
-    trigger: { date },
+    trigger: { seconds: secondsUntilDue },
   });
-  
+
   return id;
 };
 
@@ -53,15 +54,4 @@ export const cancelNotification = async (notificationId) => {
   if (notificationId) {
     await Notifications.cancelScheduledNotificationAsync(notificationId);
   }
-};
-
-export const sendTestNotification = async () => {
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '🐾 Test PawStory',
-      body: 'Les notifications fonctionnent !',
-      sound: true,
-    },
-    trigger: { seconds: 5 },
-  });
 };
