@@ -23,7 +23,6 @@ export const scheduleReminderNotification = async (reminder) => {
 
   const secondsUntilDue = Math.floor((dueDate - now) / 1000);
 
-  // Notif la veille même heure
   const dayBefore = new Date(dueDate);
   dayBefore.setDate(dayBefore.getDate() - 1);
   const secondsUntilDayBefore = Math.floor((dayBefore - now) / 1000);
@@ -35,7 +34,7 @@ export const scheduleReminderNotification = async (reminder) => {
         body: reminder.title,
         sound: true,
       },
-      trigger: { seconds: secondsUntilDayBefore },
+      trigger: { type: 'timeInterval', seconds: secondsUntilDayBefore, repeats: false },
     });
   }
 
@@ -45,7 +44,7 @@ export const scheduleReminderNotification = async (reminder) => {
       body: reminder.title,
       sound: true,
     },
-    trigger: { seconds: secondsUntilDue },
+    trigger: { type: 'timeInterval', seconds: secondsUntilDue, repeats: false },
   });
 
   return id;

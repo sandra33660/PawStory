@@ -234,7 +234,7 @@ export default function Health() {
               Alert.alert('Permission status', status);
               const id = await Notifications.scheduleNotificationAsync({
                 content: { title: '🐾 Test', body: 'Notif dans 5 secondes !', sound: true },
-                trigger: { seconds: 5 },
+                trigger: { type: 'timeInterval', seconds: 5, repeats: false },
               });
               Alert.alert('Succès', 'Notif programmée: ' + id);
             } catch(e) {
