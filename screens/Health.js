@@ -228,7 +228,19 @@ export default function Health() {
         })}
  
         <TouchableOpacity style={[globalStyles.btn, { backgroundColor: '#888', marginTop: 8 }]}
-          onPress={() => Alert.alert('Test', 'Bouton cliqué !')}>
+          onPress={async () => {
+            try {
+              const { status } = await Notifications.getPermissionsAsync();
+              Alert.alert('Permission status', status);
+              const id = await Notifications.scheduleNotificationAsync({
+                content: { title: '🐾 Test', body: 'Notif dans 5 secondes !', sound: true },
+                trigger: { seconds: 5 },
+              });
+              Alert.alert('Succès', 'Notif programmée: ' + id);
+            } catch(e) {
+              Alert.alert('Erreur', e.message);
+            }
+          }}>
           <Text style={globalStyles.btnText}>🔔 Tester notif (5 sec)</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.health, marginTop: 16 }]} onPress={() => {
