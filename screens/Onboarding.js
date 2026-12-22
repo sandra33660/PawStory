@@ -27,7 +27,7 @@ export default function Onboarding({ onFinish, startAt = 0 }) {
   };
  
   return (
-    <View style={[globalStyles.center, { backgroundColor: slide.bg }]}>
+    <ScrollView style={{flex:1,backgroundColor:slide.bg}} contentContainerStyle={[globalStyles.center,{flexGrow:1,paddingTop:96}]}>
       {current < slides.length - 1 && (
         <TouchableOpacity
           onPress={handleSkip}
