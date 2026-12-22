@@ -25,6 +25,11 @@ do $$begin
    raise exception 'Cross-account insert permitted';exception when insufficient_privilege then null;
  end;
  begin
+   insert into health_documents(animal_id,title,kind,storage_path,file_name,mime_type,byte_size)
+   values('10000000-0000-0000-0000-000000000001','Mismatch','Autre','20000000-0000-0000-0000-000000000002/10000000-0000-0000-0000-000000000001/x.pdf','x.pdf','application/pdf',2);
+   raise exception 'Metadata path mismatch permitted';exception when insufficient_privilege then null;
+ end;
+ begin
    insert into storage.objects(bucket_id,name) values('health-documents','20000000-0000-0000-0000-000000000001/10000000-0000-0000-0000-000000000002/x.pdf');
    raise exception 'Cross-animal upload permitted';exception when insufficient_privilege then null;
  end;
@@ -85,4 +90,13 @@ do $$begin
  if exists(select from storage.objects where bucket_id='health-documents') then raise exception 'anonymous health object read';end if;
 end$$;
 reset role;
+-- The account-deletion RPC is service-only; verify its cascade against synthetic metadata.
+-- The Edge Function deletes physical objects via the Storage service first; SQL does not emulate those files.
+set role service_role;
+select public.delete_pawstory_data('20000000-0000-0000-0000-000000000002');
+reset role;
+do $$begin
+ if exists(select from animals where user_id='20000000-0000-0000-0000-000000000002') or exists(select from health_documents) then raise exception 'account deletion left metadata';end if;
+ if not exists(select from animals where user_id='20000000-0000-0000-0000-000000000001') then raise exception 'account deletion removed another owner';end if;
+end$$;
 select 'Synthetic RLS, Storage metadata and archive tests passed' as result;

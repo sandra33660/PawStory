@@ -41,3 +41,7 @@ test('reconciliation cancels deleted reminders, duplicates and obsolete titles',
   assert.deepEqual(result.cancel,['duplicate','title-change','deleted','another-account']);
   assert.deepEqual(result.schedule.map(x=>x.key),planned.slice(1).map(x=>x.key));
 });
+test('paused care is identified as paused, not actionable, in exported health PDF',()=>{
+ const pdf=buildHealthPdf({name:'Animal A',care_paused:true},[{title:'Soin',type:'Autre',is_done:false,due_date:date(30)}],[],[]);
+ assert.ok(pdf.includes('En pause'));assert.ok(!pdf.includes('A faire'));
+});

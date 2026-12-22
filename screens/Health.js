@@ -107,7 +107,7 @@ export default function Health() {
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>RAPPELS</Text>
     {reminders.map(r=><View key={String(r.id)} style={[globalStyles.card,{padding:14,opacity:r.is_done?0.65:1}]}>
       <Text style={{fontWeight:'600',color:colors.textDark}}>{icons[r.type]} {r.title}</Text>
-      <Text>{r.is_done?'✓ Fait':displayDate(r.due_date)}{r.repeat_every_days?' · Tous les '+r.repeat_every_days+' jours':''}</Text>
+      <Text>{r.is_done?'✓ Fait':careActive?displayDate(r.due_date):'En pause · '+displayDate(r.due_date)}{r.repeat_every_days?' · Tous les '+r.repeat_every_days+' jours':''}</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
         {careActive&&!r.is_done?<TouchableOpacity disabled={busy} onPress={()=>done(r)}><Text style={{color:colors.health}}>✓ Terminé</Text></TouchableOpacity>:null}
         {careActive?<TouchableOpacity disabled={busy} onPress={()=>openForm(r)}><Text style={{color:colors.primary}}>Modifier</Text></TouchableOpacity>:null}

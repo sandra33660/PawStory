@@ -88,11 +88,11 @@ create policy pawstory_health_files_guard on storage.objects as restrictive for 
  using(bucket_id<>'health-documents' or (
    auth.uid() is not null and split_part(name,'/',1)=auth.uid()::text
    and split_part(name,'/',3)<>'' and split_part(name,'/',4)=''
-   and exists(select 1 from public.animals a where a.id::text=split_part(name,'/',2) and a.user_id::text=auth.uid()::text)))
+   and exists(select 1 from public.animals a where a.id::text=split_part(storage.objects.name,'/',2) and a.user_id::text=auth.uid()::text)))
  with check(bucket_id<>'health-documents' or (
    auth.uid() is not null and split_part(name,'/',1)=auth.uid()::text
    and split_part(name,'/',3)<>'' and split_part(name,'/',4)=''
-   and exists(select 1 from public.animals a where a.id::text=split_part(name,'/',2) and a.user_id::text=auth.uid()::text)));
+   and exists(select 1 from public.animals a where a.id::text=split_part(storage.objects.name,'/',2) and a.user_id::text=auth.uid()::text)));
 drop policy if exists pawstory_health_files_owner on storage.objects;
 create policy pawstory_health_files_owner on storage.objects for all to authenticated
  using(bucket_id='health-documents' and split_part(name,'/',1)=auth.uid()::text)

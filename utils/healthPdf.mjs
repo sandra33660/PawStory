@@ -16,7 +16,7 @@ export function buildHealthPdf(animal,reminders,events,weights) {
     'Date de naissance : '+(animal.birthdate||'-'), 'Poids actuel : '+(animal.weight??'-')+' kg',
     'Veterinaire : '+(animal.vet_name||'-')+' '+(animal.vet_phone||''), 'Pathologies : '+(animal.pathologies||'-'),'',
     'RAPPELS',
-    ...reminders.map(r=>[r.type,r.title,r.due_date?new Date(r.due_date).toLocaleString('fr-FR'):'Sans date', r.is_done?'Fait':'A faire'].join(' | ')),
+    ...reminders.map(r=>[r.type,r.title,r.due_date?new Date(r.due_date).toLocaleString('fr-FR'):'Sans date', r.is_done?'Fait':animal.archived_at||animal.care_paused?'En pause':'A faire'].join(' | ')),
     '', 'HISTORIQUE DES SOINS',
     ...events.map(e=>[new Date(e.completed_at).toLocaleString('fr-FR'),e.type,e.title].join(' | ')),
     '', 'HISTORIQUE DU POIDS',
