@@ -19,10 +19,10 @@ function SchematicMap({rows,onChoose}){
  if(!pins.length)return <Text style={{color:colors.textMedium,marginVertical:8}}>Ajoutez un repère aux souvenirs pour afficher leurs positions ici. Les lieux saisis sans coordonnées restent dans la liste.</Text>;
  return <View style={{marginVertical:12}}>
    <Text style={{fontWeight:'600',color:colors.textDark,marginBottom:6}}>Carte schématique privée · Nord ↑</Text>
-   <View style={{height:230,backgroundColor:'#F3F4EA',borderWidth:1,borderColor:'#9AAB92',borderRadius:16,overflow:'hidden'}} accessibilityLabel="Carte schématique des aventures, liste accessible en dessous">
-     {[25,50,75].map(x=><View key={'v'+x} style={{position:'absolute',left:x+'%',width:1,top:0,bottom:0,backgroundColor:'#D6DDCB'}}/>)}
-     {[25,50,75].map(y=><View key={'h'+y} style={{position:'absolute',top:y+'%',height:1,left:0,right:0,backgroundColor:'#D6DDCB'}}/>)}
-     {pins.slice(0,100).map((p,i)=><TouchableOpacity key={String(p.id)} accessibilityRole="button" accessibilityLabel={'Repère '+(i+1)+' : '+p.title} onPress={()=>onChoose(p)} style={{position:'absolute',left:p.x+'%',top:p.y+'%',marginLeft:-16,marginTop:-16,width:32,height:32,borderRadius:16,backgroundColor:'#476B57',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#fff'}}><Text style={{color:'white',fontWeight:'bold'}}>{i+1}</Text></TouchableOpacity>)}
+   <View style={{height:230,backgroundColor:'#E8EBE1',borderWidth:1,borderColor:'#D8D6C6',borderRadius:12,overflow:'hidden'}} accessibilityLabel="Carte schématique des aventures, liste accessible en dessous">
+     {[25,50,75].map(x=><View key={'v'+x} style={{position:'absolute',left:x+'%',width:1,top:0,bottom:0,backgroundColor:'#D8D6C6'}}/>)}
+     {[25,50,75].map(y=><View key={'h'+y} style={{position:'absolute',top:y+'%',height:1,left:0,right:0,backgroundColor:'#D8D6C6'}}/>)}
+     {pins.slice(0,100).map((p,i)=><TouchableOpacity key={String(p.id)} accessibilityRole="button" accessibilityLabel={'Repère '+(i+1)+' : '+p.title} onPress={()=>onChoose(p)} style={{position:'absolute',left:p.x+'%',top:p.y+'%',marginLeft:-16,marginTop:-16,width:32,height:32,borderRadius:12,backgroundColor:'#344A37',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#fff'}}><Text style={{color:'white',fontWeight:'bold'}}>{i+1}</Text></TouchableOpacity>)}
    </View>
    <Text style={{color:colors.textMedium,fontSize:13,lineHeight:19}}>Positions relatives, sans fond cartographique ni itinéraires. Les repères superposés restent accessibles dans la liste. {pins.length>100?'100 repères affichés sur le schéma; tous restent dans la liste.':''}</Text>
  </View>;
@@ -60,12 +60,12 @@ export default function Places(){
  const favorite=row=>action(async()=>{const result=await supabase.from('pet_places').update({favorite:!row.favorite}).eq('id',row.id).eq('user_id',userId).select().single();if(result.error)throw result.error;setPlaces(prev=>prev.map(p=>p.id===row.id?result.data:p));});
  const remove=row=>Alert.alert('Retirer ce lieu privé ?',row.name,[{text:'Annuler',style:'cancel'},{text:'Retirer',style:'destructive',onPress:()=>action(async()=>{const result=await supabase.from('pet_places').delete().eq('id',row.id).eq('user_id',userId).select().single();if(result.error)throw result.error;setPlaces(prev=>prev.filter(p=>p.id!==row.id));})}]);
  const changeTab=t=>{setForm(null);setPicker(false);setTab(t);};
- const chip=(label,onPress,selected=false)=><TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{selected,disabled:busy}} disabled={busy} onPress={onPress} style={{padding:11,margin:3,borderRadius:12,backgroundColor:selected?'#42634F':colors.card,borderWidth:1,borderColor:selected?'#42634F':'#9AAB92'}}><Text style={{color:selected?'white':colors.textDark,fontWeight:selected?'600':'400'}}>{label}</Text></TouchableOpacity>;
- const button=(label,onPress)=><TouchableOpacity accessibilityRole="button" onPress={onPress} disabled={busy} accessibilityState={{disabled:busy}} style={[globalStyles.btn,{backgroundColor:'#42634F',marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
+ const chip=(label,onPress,selected=false)=><TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{selected,disabled:busy}} disabled={busy} onPress={onPress} style={{padding:11,margin:3,borderRadius:12,backgroundColor:selected?'#344A37':colors.card,borderWidth:1,borderColor:selected?'#344A37':'#D8D6C6'}}><Text style={{color:selected?'white':colors.textDark,fontWeight:selected?'600':'400'}}>{label}</Text></TouchableOpacity>;
+ const button=(label,onPress)=><TouchableOpacity accessibilityRole="button" onPress={onPress} disabled={busy} accessibilityState={{disabled:busy}} style={[globalStyles.btn,{backgroundColor:'#344A37',marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
  const selectedCategory=placeCategories.find(c=>c.key===category);
  const visible=places.filter(p=>(!favorites||p.favorite)&&[p.name,p.locality,p.notes,categoryLabel(p.category)].some(v=>String(v||'').toLowerCase().includes(filter.toLowerCase())));
  return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:18,paddingBottom:40}}>
-  <Text accessibilityRole="header" style={{fontSize:24,fontWeight:'700',color:colors.textDark}}>🧭 Sorties et lieux</Text>
+  <Text accessibilityRole="header" style={globalStyles.screenTitle}>Sorties et lieux</Text>
   <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:10}}>{[['discover','Découvrir'],['saved','Mes lieux'],['adventures','Mes aventures']].map(([key,label])=>chip(label,()=>changeTab(key),tab===key))}</View>
   {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
   {loading||busy?<ActivityIndicator accessibilityLabel="Chargement"/>:null}
@@ -105,7 +105,7 @@ export default function Places(){
     <TextInput style={[globalStyles.input,{marginTop:12}]} value={filter} onChangeText={setFilter} placeholder="Rechercher dans mes lieux" accessibilityLabel="Rechercher dans mes lieux"/>
     {chip(favorites?'Afficher tous les lieux':'Afficher uniquement mes favoris',()=>setFavorites(v=>!v),favorites)}
     {visible.map(p=><View key={String(p.id)} style={[globalStyles.card,{padding:14,marginTop:12}]}>
-       <Text style={{fontWeight:'700',fontSize:18,color:colors.textDark}}>{p.favorite?'★ ':''}{p.name}</Text>
+       <Text style={globalStyles.cardTitle}>{p.favorite?'★ ':''}{p.name}</Text>
        <Text style={{color:colors.textMedium}}>{categoryLabel(p.category)}{p.locality?' · '+p.locality:''}</Text>
        <Text style={{color:colors.textDark,fontWeight:'600',marginTop:6}}>{statusLabel(p.acceptance)}</Text>
        {p.verified_on?<Text style={{color:colors.textMedium}}>Votre vérification : {formatDateFR(p.verified_on)} · {p.method}. À reconfirmer.</Text>:<Text style={{color:colors.textMedium}}>Aucune vérification enregistrée.</Text>}

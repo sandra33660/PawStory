@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import { View,Text,ScrollView,TextInput,TouchableOpacity,ActivityIndicator,Alert,Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
@@ -81,8 +82,8 @@ export default function Health({onEmergency}) {
   const field=(value,onChangeText,placeholder,keyboardType)=> <TextInput style={globalStyles.input} {...{value,onChangeText,placeholder,keyboardType}} placeholderTextColor={colors.textDisabled}/>;
   if(!animal)return <View style={globalStyles.center}><Text>Ajoutez d'abord un animal.</Text></View>;
   return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
-    <Text style={{fontWeight:'600',fontSize:24,color:colors.textDark}}>💊 Santé de {animal.name}</Text>
-    {!animal.archived_at?<TouchableOpacity accessibilityRole="button" onPress={onEmergency} style={{padding:12,borderRadius:12,marginTop:8,backgroundColor:"#F8E8E4"}}><Text style={{color:"#8E382D",fontWeight:"600"}}>Trouver une aide vétérinaire / urgence</Text></TouchableOpacity>:null}
+    <Text accessibilityRole="header" style={globalStyles.screenTitle}>Santé de {animal.name}</Text>
+    {!animal.archived_at?<TouchableOpacity accessibilityRole="button" onPress={onEmergency} style={{padding:12,borderRadius:12,marginTop:8,backgroundColor:"#F6E5DF"}}><Text style={{color:"#8E382D",fontWeight:"600"}}>Trouver une aide vétérinaire / urgence</Text></TouchableOpacity>:null}
     {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
     {notice?<Text style={{color:colors.textMedium,marginVertical:8}}>{notice}</Text>:null}
     {loading?<ActivityIndicator/>:null}
@@ -90,7 +91,7 @@ export default function Health({onEmergency}) {
     {careActive?(form?<View style={[globalStyles.card,{padding:16}]}>
       <Text style={globalStyles.sectionTitle}>{form.id?'MODIFIER':'NOUVEAU RAPPEL'}</Text>
       {field(form.title,v=>setForm(f=>({...f,title:v})),'Ex : Traitement du soir')}
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:10}}>{types.map(t=><TouchableOpacity key={t} onPress={()=>setForm(f=>({...f,type:t}))} style={{padding:8,borderRadius:12,backgroundColor:form.type===t?colors.health:colors.background}}><Text style={{color:form.type===t?'white':colors.textDark}}>{icons[t]} {t}</Text></TouchableOpacity>)}</View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:10}}>{types.map(t=><TouchableOpacity key={t} accessibilityRole="button" accessibilityState={{selected:form.type===t}} onPress={()=>setForm(f=>({...f,type:t}))} style={{padding:10,minHeight:44,borderRadius:12,backgroundColor:form.type===t?colors.health:colors.background}}><Text style={{color:form.type===t?'white':colors.textDark}}><LineIcon name={iconFor(icons[t])} size={16} color={form.type===t?'white':colors.primary}/> {t}</Text></TouchableOpacity>)}</View>
       <Text style={globalStyles.sectionTitle}>DATE & HEURE</Text>
       {Platform.OS==='web'?<TextInput style={globalStyles.input} value={form.due?displayDate(form.due):''} editable={false}/>:null}
       {Platform.OS==='web'?<Text style={{color:colors.textLight}}>La sélection de date et les notifications sont disponibles dans l'application mobile.</Text>:<>
@@ -106,8 +107,8 @@ export default function Health({onEmergency}) {
     </View>:button('+ Ajouter un rappel',()=>openForm())):null}
     {careActive?button('Activer / vérifier les notifications',()=>action(async()=>{await requestPermissions();await sync();})):null}
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>RAPPELS</Text>
-    {reminders.map(r=><View key={String(r.id)} style={[globalStyles.card,{padding:14,opacity:r.is_done?0.65:1}]}>
-      <Text style={{fontWeight:'600',color:colors.textDark}}>{icons[r.type]} {r.title}</Text>
+    {reminders.map(r=><View key={String(r.id)} style={[globalStyles.card,{padding:14,backgroundColor:r.is_done?colors.backgroundDark:colors.card}]}>
+      <Text style={{fontWeight:'600',color:colors.textDark}}>{r.title}</Text>
       <Text>{r.is_done?'✓ Fait':careActive?displayDate(r.due_date):'En pause · '+displayDate(r.due_date)}{r.repeat_every_days?' · Tous les '+r.repeat_every_days+' jours':''}</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
         {careActive&&!r.is_done?<TouchableOpacity disabled={busy} onPress={()=>done(r)}><Text style={{color:colors.health}}>✓ Terminé</Text></TouchableOpacity>:null}
@@ -120,9 +121,9 @@ export default function Health({onEmergency}) {
     {!animal.archived_at?<>{field(weight,setWeight,'Poids en kg','decimal-pad')}{button('Enregistrer le poids',saveWeight)}</>:null}
     {weights.map(w=><View key={String(w.id)} style={[globalStyles.infoCard,{justifyContent:'space-between'}]}><Text>{formatDateFR(w.measured_at)}</Text><Text>{w.weight} kg</Text></View>)}
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>HISTORIQUE DES SOINS</Text>
-    {events.map(e=><View key={String(e.id)} style={globalStyles.infoCard}><Text>{icons[e.type]} {e.title} · {displayDate(e.completed_at)}</Text></View>)}
+    {events.map(e=><View key={String(e.id)} style={globalStyles.infoCard}><Text>{e.title} · {displayDate(e.completed_at)}</Text></View>)}
     {!events.length?<Text>Les rappels terminés apparaîtront ici.</Text>:null}
     <HealthDocuments animal={animal} userId={userId}/>
-    {!loading&&!error?button('📄 Exporter le carnet santé PDF',()=>action(()=>exportHealth(animal,reminders,events,weights))):null}
+    {!loading&&!error?button('Exporter le carnet santé PDF',()=>action(()=>exportHealth(animal,reminders,events,weights))):null}
   </ScrollView>;
 }

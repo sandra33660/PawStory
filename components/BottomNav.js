@@ -2,27 +2,24 @@ import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
- 
+import LineIcon from './LineIcon';
 const tabs = [
-  { key: 'home', icon: '🏠', label: 'Accueil' },
-  { key: 'animal', icon: '🐾', label: 'Animaux' },
-  { key: 'journal', icon: '📖', label: 'Journal' },
-  { key: 'health', icon: '💊', label: 'Santé' },
-  { key: 'places', icon: '🧭', label: 'Lieux' },
+  { key:'home', icon:'home', label:'Accueil' },
+  { key:'animal', icon:'paw', label:'Animaux' },
+  { key:'journal', icon:'book-open', label:'Journal' },
+  { key:'health', icon:'heart', label:'Santé' },
+  { key:'places', icon:'compass', label:'Lieux' },
 ];
- 
-export default function BottomNav({ activeTab, onTabChange }) {
-  return (
-    <View style={{ backgroundColor: colors.card, flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, paddingBottom: 24, borderTopWidth: 1, borderTopColor: colors.border }}>
-      {tabs.map(t => (
-        <TouchableOpacity key={t.key} style={[globalStyles.navItem,{minWidth:52,flex:1,paddingHorizontal:2}]} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{selected:activeTab===t.key}} onPress={() => onTabChange(t.key)}>
-          <Text style={{ fontSize: 22 }}>{t.icon}</Text>
-          <Text style={[globalStyles.navLabel, { color: activeTab === t.key ? colors.primary : '#B0A090', fontWeight: activeTab === t.key ? '600' : '400' }]}>
-            {t.label}
-          </Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
+export default function BottomNav({activeTab,onTabChange}) {
+  return <View style={{backgroundColor:colors.card,flexDirection:'row',justifyContent:'space-around',paddingTop:4,paddingBottom:16,borderTopWidth:1,borderTopColor:colors.border}}>
+    {tabs.map(t=>{
+      const selected=activeTab===t.key;
+      return <TouchableOpacity key={t.key} style={[globalStyles.navItem,{flex:1,paddingHorizontal:2}]} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{selected}} onPress={()=>onTabChange(t.key)}>
+        <View style={{backgroundColor:selected?colors.primaryLight:'transparent',paddingHorizontal:12,paddingVertical:5,borderRadius:14}}>
+          <LineIcon name={t.icon} size={21} color={selected?colors.primary:colors.textLight}/>
+        </View>
+        <Text style={[globalStyles.navLabel,{color:selected?colors.primary:colors.textLight,fontWeight:selected?'700':'400'}]}>{t.label}</Text>
+      </TouchableOpacity>;
+    })}
+  </View>;
 }
- 

@@ -1,12 +1,13 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
  
 export default function Welcome({ onChoice, onBack }) {
   return (
-    <View style={[globalStyles.center, { backgroundColor: colors.background }]}>
-      <Text style={globalStyles.bigEmoji}>🐾</Text>
+    <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={[globalStyles.center,{flexGrow:1}]}>
+      <Emblem/>
       <Text style={globalStyles.title}>Bienvenue sur PawStory</Text>
       <Text style={globalStyles.subtitle}>Connecte-toi ou crée ton compte pour accéder à l'app</Text>
  
@@ -21,7 +22,7 @@ export default function Welcome({ onChoice, onBack }) {
       <TouchableOpacity onPress={onBack} style={{ marginTop: 24 }}>
         <Text style={{ color: colors.textLight, fontSize: 14 }}>← Voir l'onboarding</Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
  

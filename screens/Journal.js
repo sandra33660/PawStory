@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import {View,Text,ScrollView,TextInput,TouchableOpacity,Image,ActivityIndicator,Alert,Platform,Share} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -34,11 +35,11 @@ function ShareCard({entries,template='classic',theme='cream',includeCaptions=tru
      </View><Text style={{textAlign:'center',fontSize:11,color:c.ink,marginTop:8}}>PawStory · souvenir personnel</Text>
    </View>;
  }
- return <View style={{width:330,backgroundColor:c.background,padding:12,borderRadius:16}}>
-  <Text style={{fontWeight:'bold',fontSize:20,color:c.ink,marginBottom:10}}>🐾 PawStory</Text>
+ return <View style={{width:330,backgroundColor:c.background,padding:12,borderRadius:12}}>
+  <Text style={{fontWeight:'bold',fontSize:20,color:c.ink,marginBottom:10}}>PawStory</Text>
   {entries.map(e=><View key={String(e.id)} style={{backgroundColor:'white',padding:12,marginBottom:8,borderRadius:8}}>
     {e.photos?.[0]?.uri?<Image source={{uri:e.photos[0].uri}} style={{width:'100%',height:150,borderRadius:8}}/>:null}
-    <Text style={{fontSize:18,fontWeight:'600',color:c.ink}}>{e.emoji} {e.title}</Text>
+    <Text style={{fontSize:18,fontWeight:'600',color:c.ink}}>{e.title}</Text>
     <Text style={{color:c.ink}}>{formatDateFR(e.entry_date)}</Text>{includeCaptions?<Text>{e.content}</Text>:null}
   </View>)}
  </View>;
@@ -114,7 +115,7 @@ export default function Journal(){
   const captionControl=<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:includeCaptions}} onPress={()=>setIncludeCaptions(v=>!v)} style={{padding:10}}><Text>{includeCaptions?'☑':'☐'} Inclure les légendes</Text></TouchableOpacity>;
   if(!animal)return <View style={globalStyles.center}><Text>Ajoutez d'abord un animal.</Text></View>;
   return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
-    <Text style={{fontSize:24,fontWeight:'600',color:colors.textDark}}>📖 Journal de {animal.name}</Text>
+    <Text accessibilityRole="header" style={globalStyles.screenTitle}>Journal de {animal.name}</Text>
     {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
     {loading||busy?<ActivityIndicator/>:null}
     {animal.archived_at?<Text style={{color:colors.textMedium,lineHeight:20}}>Votre journal reste ici, à votre rythme.</Text>:null}
@@ -148,12 +149,12 @@ export default function Journal(){
         <TouchableOpacity style={globalStyles.input} onPress={()=>setPicker(true)}><Text>{formatDateFR(form.entry_date)}</Text></TouchableOpacity>
         {picker?<DateTimePicker value={localDate(form.entry_date)} mode="date" maximumDate={new Date()} onChange={(event,date)=>{setPicker(false);if(date&&event.type!=='dismissed')setForm(f=>({...f,entry_date:toSupabaseDate(date)}));}}/>:null}
       </>}
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{emojis.map(e=><TouchableOpacity key={e} onPress={()=>setForm(f=>({...f,emoji:e}))} style={{padding:8,backgroundColor:form.emoji===e?colors.primary:colors.background,borderRadius:12}}><Text style={{fontSize:20}}>{e}</Text></TouchableOpacity>)}</View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{emojis.map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={symbolLabels[e]} accessibilityState={{selected:form.emoji===e}} onPress={()=>setForm(f=>({...f,emoji:e}))} style={{padding:12,minWidth:44,minHeight:44,backgroundColor:form.emoji===e?colors.primary:colors.background,borderRadius:12}}><LineIcon name={iconFor(e)} color={form.emoji===e?'white':colors.primary}/></TouchableOpacity>)}</View>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:10}}>{form.photos.map((p,i)=><View key={p.path||p.uri||i}>{p.uri?<Image source={{uri:p.uri}} style={{width:80,height:80,borderRadius:8}}/>:<Text>Photo privée</Text>}<TouchableOpacity onPress={()=>setForm(f=>({...f,photos:f.photos.filter((_,index)=>index!==i)}))}><Text style={{color:colors.urgent}}>Retirer</Text></TouchableOpacity></View>)}</View>
-      {form.photos.length<5?button('+ Ajouter des photos',addPhotos):null}{button('💾 Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
+      {form.photos.length<5?button('+ Ajouter des photos',addPhotos):null}{button('Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
     </View>:button('+ Nouveau souvenir',()=>setForm(blank()))}
     <View style={{flexDirection:'row',gap:12,marginTop:20}}>
-      <TouchableOpacity onPress={()=>setAlbum(false)}><Text style={{fontWeight:album?'400':'bold'}}>📖 Tous</Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>setAlbum(false)}><Text style={{fontWeight:album?'400':'bold'}}>Tous</Text></TouchableOpacity>
       <TouchableOpacity onPress={()=>setAlbum(true)}><Text style={{fontWeight:album?'bold':'400'}}>📷 Album</Text></TouchableOpacity>
     </View>
     <TextInput style={[globalStyles.input,{marginTop:10}]} value={filter} onChangeText={setFilter} placeholder="Rechercher un souvenir"/>
@@ -162,7 +163,7 @@ export default function Journal(){
     {selected.length?<>{button('Créer un livre PDF ('+selected.length+' souvenirs)',()=>{setShareRows([]);setPrintMode('book');setIncludeLocation(false);setBookPreview(true);})}{bookPhotos>=1&&bookPhotos<=maximumPosterPhotos?button('Créer une affiche photo A4',()=>{setShareRows([]);setPrintMode('poster');setIncludeLocation(false);setIncludeCaptions(true);setBookPreview(true);}):null}{selected.length<=6?button('Partager une carte ('+selected.length+' souvenirs)',()=>prepareShare(bookRows)):null}<TouchableOpacity onPress={()=>{setSelected([]);setBookPreview(false);}} style={{padding:10}}><Text>Vider la sélection</Text></TouchableOpacity></>:<Text style={{color:colors.textMedium,marginVertical:8}}>Sélectionnez des souvenirs pour créer une carte ou un livre photo (20 souvenirs maximum).</Text>}
     {groups.map(group=><View key={group.month}><Text style={[globalStyles.sectionTitle,{marginVertical:12}]}>{monthLabel(group.month)}</Text>{group.entries.map(e=><View key={String(e.id)} style={[globalStyles.card,{padding:14}]}>
       {e.photos.length?<ScrollView horizontal>{e.photos.map((p,i)=>p.uri?<Image key={p.path||i} source={{uri:p.uri}} style={{width:180,height:140,borderRadius:8,marginRight:8}}/>:<Text key={p.path||i}>Photo indisponible</Text>)}</ScrollView>:null}
-      <Text style={{fontSize:18,fontWeight:'600'}}>{e.emoji} {e.title}</Text><Text style={{color:colors.textLight}}>{formatDateFR(e.entry_date)} · {normalizeEntryKind(e.event_kind)}</Text>{e.location_label||e.latitude!=null?<Text style={{color:colors.textLight}}>📍 {e.location_label||'Repère privé'}</Text>:null}<Text>{e.content}</Text>
+      <Text style={globalStyles.cardTitle}><LineIcon name={iconFor(e.emoji)} size={18}/> {e.title}</Text><Text style={{color:colors.textLight}}>{formatDateFR(e.entry_date)} · {normalizeEntryKind(e.event_kind)}</Text>{e.location_label||e.latitude!=null?<Text style={{color:colors.textLight}}>Repère · {e.location_label||'Repère privé'}</Text>:null}<Text>{e.content}</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:12}}>
         <TouchableOpacity onPress={()=>toggle(e)}><Text style={{color:colors.primary}}>{selected.includes(e.id)?'✓ Sélectionné':'Sélectionner'}</Text></TouchableOpacity>
         <TouchableOpacity disabled={busy} onPress={()=>edit(e)}><Text style={{color:colors.primary}}>Modifier</Text></TouchableOpacity>

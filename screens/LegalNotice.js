@@ -11,7 +11,7 @@ export default function LegalNotice({ onBack }) {
           style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 12, padding: 8, paddingHorizontal: 14, marginBottom: 12 }}>
           <Text style={{ color: 'white', fontSize: 14 }}>← Retour</Text>
         </TouchableOpacity>
-        <Text style={{ color: 'white', fontSize: 24, fontWeight: '300' }}>Mentions légales</Text>
+        <Text accessibilityRole="header" style={globalStyles.headerTitle}>Mentions légales</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 24 }}>

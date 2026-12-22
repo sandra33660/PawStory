@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import { View,Text,ScrollView,TouchableOpacity,ActivityIndicator,Image,Share } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAnimals } from '../lib/AnimalContext';
@@ -41,45 +42,46 @@ export default function Home({onProfile,onGuide,onEmergency,onPlaces,onHealth,on
   const due=current.filter(r=>r.due_date&&new Date(r.due_date)<=end);
   const next=current.filter(r=>r.due_date&&new Date(r.due_date)>end).slice(0,3);
   const byId=new Map(animals.map(a=>[a.id,a.name]));
-  const list=(items)=>items.map(r=><TouchableOpacity accessibilityRole="button" onPress={()=>{select(r.animal_id).then(onHealth).catch(e=>setError(e.message));}} key={String(r.id)} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:colors.background}}>
+  const list=(items)=>items.map(r=><TouchableOpacity accessibilityRole="button" onPress={()=>{select(r.animal_id).then(onHealth).catch(e=>setError(e.message));}} key={String(r.id)} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:colors.border}}>
     <Text style={{fontWeight:'600',color:colors.textDark}}>{byId.get(r.animal_id)} · {r.title}</Text>
     <Text style={{color:new Date(r.due_date)<today?colors.urgent:colors.textLight}}>{r.type} · {new Date(r.due_date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</Text>
   </TouchableOpacity>);
   const action=(title,onPress)=><TouchableOpacity onPress={onPress} style={[globalStyles.actionBtn,{backgroundColor:colors.background,marginTop:8}]}><Text style={{color:colors.primary,fontWeight:'600'}}>{title}</Text></TouchableOpacity>;
   return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{paddingBottom:30}}>
-    <View style={globalStyles.header}>
-      <Text style={globalStyles.headerSub}>Bonjour 👋</Text>
-      <Text style={globalStyles.headerTitle}>{animal?.archived_at?'Espace personnel':animal?'Comment va '+animal.name+' ?':'Bienvenue sur PawStory'}</Text>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:10}}>
-        <TouchableOpacity onPress={onGuide} accessibilityRole="button"><Text style={{color:'white'}}>📚 Guide</Text></TouchableOpacity>
-        <TouchableOpacity onPress={onEmergency} accessibilityRole="button"><Text style={{color:'white'}}>Urgences</Text></TouchableOpacity>
-        <TouchableOpacity onPress={onProfile}><Text style={{color:'white'}}>👤 Profil</Text></TouchableOpacity>
+    <View style={{padding:20,paddingTop:14,paddingBottom:16,borderBottomWidth:1,borderBottomColor:colors.border}}>
+      <Text style={globalStyles.eyebrow}>PAWSTORY  ·  CARNET DE VIE</Text>
+      <Text accessibilityRole="header" style={globalStyles.screenTitle}>{animal?.archived_at?'Espace personnel':animal?'Comment va '+animal.name+' ?':'Bienvenue sur PawStory'}</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:18,marginTop:8}}>
+        <TouchableOpacity onPress={onGuide} accessibilityRole="button" style={{minHeight:44,justifyContent:"center"}}><Text style={{color:colors.primary}}><LineIcon name="book-open" size={15}/> Guide</Text></TouchableOpacity>
+        <TouchableOpacity onPress={onEmergency} accessibilityRole="button" style={{minHeight:44,justifyContent:"center"}}><Text style={{color:colors.urgent}}><LineIcon name="plus-square" size={15} color={colors.urgent}/> Urgences</Text></TouchableOpacity>
+        <TouchableOpacity onPress={onProfile} accessibilityRole="button" style={{minHeight:44,justifyContent:"center"}}><Text style={{color:colors.primary}}><LineIcon name="user" size={15}/> Profil</Text></TouchableOpacity>
       </View>
     </View>
-    <View style={{padding:20}}>
-      {action("🧭 Découvrir des lieux et mes sorties",onPlaces)}
+    <View style={{padding:16}}>
+      
       {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
       {loading||animalLoading?<ActivityIndicator/>:null}
       {!animal? <View style={[globalStyles.card,{padding:16}]}><Text>{animals.length?'Vos archives restent disponibles depuis le sélecteur.':'Ajoutez votre premier compagnon.'}</Text>{action('+ Ajouter un animal',onAddAnimal)}</View>:<>
       {animal.archived_at?<View style={[globalStyles.card,{padding:16}]}><Text style={{fontWeight:'600',color:colors.textDark}}>Vos souvenirs restent disponibles, à votre rythme.</Text>{action('Ouvrir le journal',onJournal)}{action('Consulter le carnet et les documents',onHealth)}</View>:<>
       <View style={[globalStyles.card,{padding:16}]}>
-        <Text style={{fontSize:18,fontWeight:'600',color:colors.textDark}}>Aujourd'hui · {formatDateFR(today)}</Text>
+        <Text style={globalStyles.cardTitle}>Aujourd'hui · {formatDateFR(today)}</Text>
         {due.length?list(due):<Text style={{marginTop:10,color:colors.textLight}}>Aucun soin planifié aujourd'hui.</Text>}
         {next.length?<><Text style={{fontWeight:'600',marginTop:14}}>À venir</Text>{list(next)}</>:null}
         {action('Ouvrir le carnet santé',onHealth)}
       </View>
       {activeMemory?<View style={[globalStyles.card,{padding:16}]}>
-        <Text style={{fontSize:18,fontWeight:'600',color:colors.textDark}}>{memory?.anniversary?'✨ Souvenir du jour':'✨ Un souvenir à revivre'}</Text>
+        <Text style={globalStyles.cardTitle}>{memory?.anniversary?'Souvenir du jour':'Un souvenir à revivre'}</Text>
         {memory?<>
           {memory.photo?<Image source={{uri:memory.photo}} style={{width:'100%',height:160,borderRadius:12,marginTop:8}}/>:null}
-          <Text style={{fontSize:18,marginTop:10}}>{memory.emoji||'🐾'} {memory.title}</Text>
+          <Text style={[globalStyles.cardTitle,{marginTop:10}]}>{memory.title}</Text>
           <Text>{formatDateFR(memory.entry_date)}</Text><Text>{memory.content}</Text>
           {action('Partager le souvenir',()=>Share.share({message:[memory.emoji,memory.title,formatDateFR(memory.entry_date),memory.content].filter(Boolean).join('\n')}).catch(e=>setError(e.message)))}
         </>:<Text style={{color:colors.textLight,marginTop:8}}>Le journal conserve les moments précieux, même les plus petits.</Text>}
-        {action('📖 Ouvrir le journal',onJournal)}
-      </View>:<View style={[globalStyles.card,{padding:16}]}>{action('📖 Ouvrir le journal',onJournal)}</View>}
+        {action('Ouvrir le journal',onJournal)}
+      </View>:<View style={[globalStyles.card,{padding:16}]}>{action('Ouvrir le journal',onJournal)}</View>}
       </>}
       </>}
+      {action("Découvrir des lieux et mes sorties",onPlaces)}
     </View>
   </ScrollView>;
 }
