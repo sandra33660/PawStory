@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {View,Text,ScrollView,TouchableOpacity,Linking} from 'react-native';
+import { View, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { Text } from '../components/Typography';
 import {useAnimals} from '../lib/AnimalContext';
 import {emergencySources,sourcesCheckedOn,dialablePhone} from '../utils/vetGuide.mjs';
 import globalStyles from '../styles/global';

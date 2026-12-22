@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {View,Text,TextInput,TouchableOpacity,ActivityIndicator,Alert,Platform} from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, Alert, Platform } from 'react-native';
+import { Text, TextInput } from './Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {supabase} from '../lib/supabase';
 import {chooseDocument,storeDocument,deleteDocument,exportDocument,discardPickedDocument} from '../lib/documents';

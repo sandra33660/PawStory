@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { Text } from '../components/Typography';
 import { supabase } from '../lib/supabase';
 import { clearAllHealthNotifications } from '../utils/notifications';
 import globalStyles from '../styles/global';

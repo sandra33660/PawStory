@@ -1,5 +1,6 @@
 import React,{useState,useRef,useEffect} from 'react';
-import {View,Text,TextInput,TouchableOpacity,ActivityIndicator} from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Text, TextInput } from './Typography';
 import {captureApproximatePoint} from '../utils/gps';
 import globalStyles from '../styles/global';
 import {colors} from '../constants/colors';

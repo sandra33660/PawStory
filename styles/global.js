@@ -1,7 +1,7 @@
-import { StyleSheet, Platform } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { colors } from '../constants/colors';
  
-export const editorialFont = Platform.select({ios:'Georgia',android:'serif',default:'Georgia'});
+export const editorialFont = 'Lora-Regular';
 const border = {borderWidth:1,borderColor:colors.border};
 export default StyleSheet.create({
   // Layouts

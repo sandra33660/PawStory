@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
-import {View,Text,ScrollView,TextInput,TouchableOpacity,Image,ActivityIndicator,Platform,Alert,Linking} from 'react-native';
+import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, Platform, Alert, Linking } from 'react-native';
+import { Text, TextInput } from '../components/Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import {supabase} from '../lib/supabase';

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ActivityIndicator, AppState } from 'react-native';
+import { View, ActivityIndicator, AppState } from 'react-native';
+import { Text } from './components/Typography';
+import FontGate from './components/FontGate';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, supabaseConfigError } from './lib/supabase';
@@ -45,7 +47,7 @@ function Main({onLogout}) {
     <BottomNav activeTab={tab} onTabChange={changeTab}/>
   </View>;
 }
-export default function App() {
+function PawStoryApp() {
   const [screen,setScreen]=useState('onboarding');
   const [mode,setMode]=useState('signup');
   const [session,setSession]=useState(null);
@@ -89,3 +91,5 @@ export default function App() {
   if(screen==='welcome') return <Welcome onChoice={m=>{setMode(m);setScreen('auth');}} onBack={()=>setScreen('onboarding')}/>;
   return <Auth mode={mode} onSuccess={()=>{}} onBack={()=>setScreen('welcome')}/>;
 }
+
+export default function App(){return <FontGate><PawStoryApp/></FontGate>;}
