@@ -3,7 +3,7 @@ import { View,Text,ScrollView,TextInput,TouchableOpacity,ActivityIndicator,Alert
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
 import { useAnimals } from '../lib/AnimalContext';
-import { requestPermissions,syncHealthNotifications } from '../utils/notifications';
+import { requestPermissions,syncHealthNotifications,cancelReminderNotifications } from '../utils/notifications';
 import { normalizeRepeat,nextDue } from '../utils/reminderPlan.mjs';
 import { formatDateFR } from '../utils/dateUtils';
 import { exportHealth } from '../utils/exportHealth';
@@ -38,8 +38,9 @@ export default function Health() {
     load(animal.id).then(rows=>{if(active)apply(rows);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[animal?.id]);
-  async function sync() {
+  async function sync(reminderId) {
     try {
+      if(reminderId)await cancelReminderNotifications(reminderId);
       const result=await syncHealthNotifications(userId);
       setNotice(result.available?'Notifications locales actualisées (les prochaines échéances).':'Notifications désactivées. Les rappels restent dans le carnet.');
     } catch(e){setNotice('Rappel enregistré, mais notifications non vérifiées : '+e.message);}
@@ -54,17 +55,17 @@ export default function Health() {
     const payload={title:form.title.trim(),type:form.type,due_date:form.due?.toISOString()||null,repeat_every_days:repeat,is_done:false};
     const result=form.id?await supabase.from('health_reminders').update(payload).eq('id',form.id).eq('animal_id',animal.id).select().single():await supabase.from('health_reminders').insert({...payload,animal_id:animal.id}).select().single();
     if(result.error)throw result.error;
-    setForm(null);apply(await load());await sync();
+    const reminderId=form.id;setForm(null);await sync(reminderId);apply(await load());
   });
   const done=r=>action(async()=>{
     if(r.is_done)return;
     const {error}=await supabase.rpc('complete_health_reminder',{p_reminder_id:String(r.id),p_due_date:r.due_date||null,p_next_due:nextDue(r.due_date,r.repeat_every_days)});
     if(error)throw error;
-    apply(await load());await sync();
+    await sync(r.id);apply(await load());
   });
   const remove=r=>Alert.alert('Supprimer ce rappel ?',r.title,[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>action(async()=>{
     const {error}=await supabase.from('health_reminders').delete().eq('id',r.id).eq('animal_id',animal.id).select().single();
-    if(error)throw error;apply(await load());await sync();
+    if(error)throw error;await sync(r.id);apply(await load());
   })}]);
   const saveWeight=()=>action(async()=>{
     const n=Number(weight.trim().replace(',','.'));

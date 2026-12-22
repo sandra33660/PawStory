@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { notificationPlan } from './reminderPlan.mjs';
+import { notificationPlan, reconcilePlan } from './reminderPlan.mjs';
 import { supabase } from '../lib/supabase';
 
 Notifications.setNotificationHandler({
@@ -49,17 +49,10 @@ async function reconcile(userId) {
   if (available && Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health',{name:'Rappels santé',importance:Notifications.AndroidImportance.HIGH});
   const names = new Map(animals.map(a=>[a.id,a.name]));
   const plan = available ? notificationPlan(rows.map(r=>({...r,animal_name:names.get(r.animal_id)}))) : [];
-  const wanted = new Map(plan.map(item=>[item.key,item]));
   const existing = await Notifications.getAllScheduledNotificationsAsync();
-  const kept = new Set();
-  for (const item of existing) {
-    const data = item.content.data || {};
-    const desired = wanted.get(data.scheduleKey);
-    if (data.userId === userId && desired && data.label === desired.title && data.animal === desired.animal && !kept.has(data.scheduleKey)) kept.add(data.scheduleKey);
-    else await Notifications.cancelScheduledNotificationAsync(item.identifier);
-  }
-  for (const item of plan) {
-    if (kept.has(item.key)) continue;
+  const diff = reconcilePlan(plan,existing,userId);
+  for(const id of diff.cancel)await Notifications.cancelScheduledNotificationAsync(id);
+  for (const item of diff.schedule) {
     await Notifications.scheduleNotificationAsync({
       content: { title: item.kind === 'before' ? '🐾 Rappel demain' : '🐾 Rappel santé', body: [item.animal,item.title].filter(Boolean).join(' : '), sound:true,
         data: { userId, reminderId:item.reminderId, scheduleKey:item.key, label:item.title, animal:item.animal } },
@@ -71,5 +64,15 @@ async function reconcile(userId) {
 export function syncHealthNotifications(userId) {
   const job = chain.catch(()=>{}).then(()=>reconcile(userId));
   chain = job;
+  return job;
+}
+
+export function cancelReminderNotifications(reminderId){
+  const job=chain.catch(()=>{}).then(async()=>{
+    if(Platform.OS==='web')return;
+    const existing=await Notifications.getAllScheduledNotificationsAsync();
+    for(const n of existing)if(n.content.data?.reminderId===String(reminderId))await Notifications.cancelScheduledNotificationAsync(n.identifier);
+  });
+  chain=job;
   return job;
 }

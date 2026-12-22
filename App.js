@@ -32,7 +32,7 @@ function Main({onLogout}) {
     <AnimalSwitcher onAdd={()=>{setAdding(true);setTab('animal');}}/>
     <View key={String(selectedId)} style={{flex:1}}>
       {tab==='home' && <Home onProfile={()=>setOverlay('profile')} onGuide={()=>setOverlay('guide')} onHealth={()=>changeTab('health')} onJournal={()=>changeTab('journal')} onAddAnimal={()=>{setAdding(true);setTab('animal');}}/>}
-      {tab==='animal' && <AnimalProfile onGuide={()=>setOverlay('guide')} forceCreate={adding} onCreateDone={()=>setAdding(false)}/>}
+      {tab==='animal' && <AnimalProfile onJournal={()=>changeTab('journal')} onGuide={()=>setOverlay('guide')} forceCreate={adding} onCreateDone={()=>setAdding(false)}/>}
       {tab==='journal' && <Journal/>}
       {tab==='health' && <Health/>}
     </View>

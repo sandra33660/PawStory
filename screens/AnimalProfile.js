@@ -12,7 +12,7 @@ import {colors} from '../constants/colors';
 const empty=()=>({name:'',nickname:'',species:'Chien',breed:'',birthdate:null,weight:'',vet_name:'',vet_phone:'',pathologies:''});
 const fields=[['Nom *','name'],['Surnom','nickname'],['Espèce *','species'],['Race','breed'],['Poids (kg)','weight'],['Vétérinaire','vet_name'],['Téléphone véto','vet_phone'],['Pathologies','pathologies']];
 const currentAge=(v)=>{if(!v)return '';const b=localDate(v),now=new Date();let months=(now.getFullYear()-b.getFullYear())*12+now.getMonth()-b.getMonth();if(now.getDate()<b.getDate())months--;return months<12?Math.max(0,months)+' mois':Math.floor(months/12)+' ans';};
-export default function AnimalProfile({onGuide,forceCreate,onCreateDone}) {
+export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDone}) {
   const {animal,animals,userId,refresh,loading}=useAnimals();
   const [form,setForm]=useState(null),[creating,setCreating]=useState(false),[picker,setPicker]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{setForm(null);setCreating(false);setError('');},[animal?.id]);
@@ -67,6 +67,7 @@ export default function AnimalProfile({onGuide,forceCreate,onCreateDone}) {
       <Text style={[globalStyles.title,{textAlign:'center',marginTop:8}]}>{animal.name}</Text><Text style={{textAlign:'center',marginBottom:16}}>{animal.species} · {currentAge(animal.birthdate)}</Text>
       {fields.filter(([,k])=>animal[k]!=null&&animal[k]!=='').map(([label,key])=><View key={key} style={globalStyles.infoCard}><View><Text style={globalStyles.infoLabel}>{label}</Text><Text style={globalStyles.infoValue}>{animal[key]}{key==='weight'?' kg':''}</Text></View></View>)}
       {animal.birthdate?<View style={globalStyles.infoCard}><Text>Date de naissance : {formatDateFR(animal.birthdate)}</Text></View>:null}
+      {button('📖 Voir le journal et l’album',onJournal)}
       {button('Modifier la fiche',()=>{setForm({...empty(),...animal,weight:animal.weight?.toString()||''});setCreating(false);})}
       {button('+ Ajouter un autre animal',startAdd)}{button('📚 Guide de soins',onGuide)}
     </>}

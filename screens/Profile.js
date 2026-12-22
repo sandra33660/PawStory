@@ -24,10 +24,10 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
         { text: 'Annuler', style: 'cancel' },
         { text: 'Supprimer', style: 'destructive', onPress: async () => {
           try {
-            const { error } = await supabase.functions.invoke('delete-account',{body:{}});
-            if (error) throw error;
-            await clearAllHealthNotifications();
-            await supabase.auth.signOut({scope:'local'});
+            const { data,error } = await supabase.functions.invoke('delete-account',{body:{}});
+            if (error || !data?.deleted) throw error || new Error('Suppression non confirmée');
+            await clearAllHealthNotifications().catch(()=>{});
+            await supabase.auth.signOut({scope:'local'}).catch(()=>{});
             onLogout();
           } catch (e) {
             Alert.alert('Suppression non confirmée', 'Impossible de confirmer la suppression complète. Réessayez ou contactez le support.');

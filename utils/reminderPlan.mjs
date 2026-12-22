@@ -45,3 +45,14 @@ export function notificationPlan(reminders, now = new Date(), cap = 60) {
   }
   return plan.sort((a,b)=>a.date-b.date || a.key.localeCompare(b.key)).slice(0,cap);
 }
+
+export function reconcilePlan(plan,existing,userId){
+  const wanted=new Map(plan.map(item=>[item.key,item]));
+  const kept=new Set(),cancel=[];
+  for(const item of existing){
+    const data=item.content.data||{},desired=wanted.get(data.scheduleKey);
+    if(data.userId===userId&&desired&&data.label===desired.title&&data.animal===desired.animal&&!kept.has(data.scheduleKey))kept.add(data.scheduleKey);
+    else cancel.push(item.identifier);
+  }
+  return {cancel,schedule:plan.filter(item=>!kept.has(item.key))};
+}
