@@ -1,0 +1,15 @@
+# PawStory Bêta — téléchargement de test Android
+
+Cette branche `dot/pawstory-beta` est une édition locale de démonstration, séparée du code à publier (`dot/pawstory-v2`). Elle n'utilise aucun compte réel, Supabase, stockage distant ni mot de passe. Les données fictives de départ sont modifiables et conservées sur le téléphone. Les notifications réelles sont intentionnellement désactivées. Les imports de fichiers, les cartes externes et le partage ne sont déclenchés que par vous. N'utilisez que des données/photos/documents fictifs dans cette version.
+
+## Récupération
+Le workflow GitHub Actions **PawStory Android beta (local demo)**, limité à cette branche et sans publication, produit l'artefact `PawStory-beta-Android`. Après connexion à GitHub, ouvrir le dernier run réussi du build APK, télécharger le ZIP et extraire `PawStory-beta.apk`. `SHA256.txt` permet de vérifier le téléchargement. L’artefact expire après 14 jours.
+
+Sur Android : ouvrir l'APK extrait, autoriser temporairement l'installation depuis l'application utilisée pour l'ouvrir si Android le demande, vérifier le nom **PawStory Bêta**, puis installer. Révoquer ensuite l'autorisation donnée à la source. Il s’agit d’un APK de test signé par un certificat Android Debug, pas d’une application Play Store. Vérifier la provenance du fichier; ne pas désactiver les protections si Android signale un blocage de sécurité.
+
+Package séparé : `com.sandra33.pawstory.beta`, compatible ARM64 et x86_64. Il n'écrase pas l'application principale. Les versions bêta ultérieures doivent conserver un certificat compatible pour permettre la mise à jour sans désinstallation.
+
+## Ce qui peut être essayé
+Navigation réelle des écrans PawStory, animaux, journal, rappels sans notifications, historique et poids, archives, documents et photos locales, favoris et repères, guide et contacts, export local et options de partage. Les fichiers sont stockés dans l’espace de l’application; le backup automatique Android est désactivé. Réinitialiser la démo restaure les exemples et supprime les ajouts locaux; désinstaller supprime aussi l'espace de l'application. Les fonctions de serveur (authentification, contrôle RLS en ligne, synchronisation, liens signés réels, notifications réelles) ne sont pas simulées comme des services en fonctionnement. Les liens externes nécessitent un accès réseau si vous les ouvrez.
+
+Le build APK et le smoke test Android sont des vérifications séparées. Voir le résultat de chaque job avant de considérer un parcours testé. Tester ensuite manuellement les autres fonctionnalités sur téléphone, en particulier le rendu PDF, le partage et les autorisations.

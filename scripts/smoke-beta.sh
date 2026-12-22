@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PKG=com.sandra33.pawstory.beta
+mkdir -p beta-smoke
+trap 'adb logcat -d -t 1000 > beta-smoke/logcat.txt || true' EXIT
+adb install -r dist-beta/PawStory-beta.apk
+# The local demo must boot with network disabled.
+adb shell svc wifi disable
+adb shell svc data disable
+adb shell am start -n "$PKG/.MainActivity"
+dump() {
+  adb shell uiautomator dump /sdcard/paw-ui.xml >/dev/null 2>&1 || return 1
+  adb exec-out cat /sdcard/paw-ui.xml > beta-smoke/ui.xml
+}
+see() {
+  local text="$1"
+  for i in $(seq 1 25); do
+    if dump && grep -Fq "$text" beta-smoke/ui.xml; then return 0; fi
+    sleep 2
+  done
+  echo "Missing visible text: $text" >&2
+  return 1
+}
+tap_label() {
+  local text="$1"
+  for i in $(seq 1 10); do
+    dump || true
+    local xy
+    xy="$(python3 - "$text" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+label=sys.argv[1]
+try: root=ET.parse('beta-smoke/ui.xml').getroot()
+except Exception: sys.exit()
+found=[]
+for n in root.iter('node'):
+    t=n.get('text','');d=n.get('content-desc','')
+    if t==label or d==label or (d.startswith(label+' ') and d):
+        b=re.findall(r'\d+',n.get('bounds',''))
+        if len(b)==4:
+            score=1 if (t==label or d==label) else 0
+            found.append((score,(int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2))
+if found:
+    _,x,y=max(found)
+    print(x,y)
+PY
+)"
+    if [ -n "$xy" ]; then adb shell input tap $xy; sleep 1; return 0; fi
+    adb shell input swipe 500 1400 500 600 350
+    sleep 1
+  done
+  echo "Could not tap $text" >&2; return 1
+}
+see "DEMO LOCALE"
+see "Animal Démo A"
+adb exec-out screencap -p > beta-smoke/home.png
+tap_label "Journal"
+see "Balade de démonstration"
+adb exec-out screencap -p > beta-smoke/journal.png
+tap_label "Santé"
+see "Soin de démonstration"
+tap_label "+ Ajouter un rappel"
+see "NOUVEAU RAPPEL"
+tap_label "Ex : Traitement du soir"
+adb shell input text 'Test%sbeta%sCI'
+adb shell input keyevent BACK
+tap_label "Enregistrer"
+see "Test beta CI"
+adb shell am force-stop "$PKG"
+adb shell am start -n "$PKG/.MainActivity"
+see "DEMO LOCALE"
+tap_label "Santé"
+see "Test beta CI"
+adb exec-out screencap -p > beta-smoke/persisted.png
+echo 'APK installed, booted offline, demo journal opened, reminder created and persisted after process restart.' | tee beta-smoke/result.txt

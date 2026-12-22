@@ -1,24 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, ActivityIndicator, AppState } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase, supabaseConfigError } from './lib/supabase';
+import React, { useState } from 'react';
+import { View, Text, Platform, StatusBar, ScrollView, TouchableOpacity } from 'react-native';
 import { AnimalProvider, AnimalSwitcher, useAnimals } from './lib/AnimalContext';
-import { syncHealthNotifications, clearAllHealthNotifications } from './utils/notifications';
-import Onboarding from './screens/Onboarding';
-import Welcome from './screens/Welcome';
-import Auth from './screens/Auth';
 import Home from './screens/Home';
 import Journal from './screens/Journal';
 import Health from './screens/Health';
 import AnimalProfile from './screens/AnimalProfile';
 import BottomNav from './components/BottomNav';
 import Profile from './screens/Profile';
-import PrivacyPolicy from './screens/PrivacyPolicy';
 import PetGuide from './screens/PetGuide';
 import Places from './screens/Places';
 import Emergency from './screens/Emergency';
-import LegalNotice from './screens/LegalNotice';
 import { colors } from './constants/colors';
+import { DEMO_USER } from './lib/demoStore.mjs';
 
 function Main({onLogout}) {
   const {selectedId}=useAnimals();
@@ -26,8 +19,7 @@ function Main({onLogout}) {
   const [overlay,setOverlay]=useState(null);
   const [adding,setAdding]=useState(false);
   const changeTab=t=>{setAdding(false);setTab(t);};
-  if(overlay==='privacy') return <PrivacyPolicy onBack={()=>setOverlay('profile')}/>;
-  if(overlay==='legal') return <LegalNotice onBack={()=>setOverlay('profile')}/>;
+  if(overlay==='privacy'||overlay==='legal') return <DemoInfo onBack={()=>setOverlay('profile')}/>;
   if(overlay==='guide') return <PetGuide onBack={()=>setOverlay(null)} onEmergency={()=>setOverlay('emergency')}/>;
   if(overlay==='emergency') return <Emergency onBack={()=>setOverlay(null)}/>;
   if(overlay==='profile') return <Profile onBack={()=>setOverlay(null)} onLogout={onLogout} onPrivacy={()=>setOverlay('privacy')} onLegal={()=>setOverlay('legal')}/>;
@@ -43,47 +35,24 @@ function Main({onLogout}) {
     <BottomNav activeTab={tab} onTabChange={changeTab}/>
   </View>;
 }
+function DemoInfo({onBack}){
+ return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:24}}>
+  <TouchableOpacity onPress={onBack} accessibilityRole="button" style={{padding:12}}><Text>← Retour</Text></TouchableOpacity>
+  <Text accessibilityRole="header" style={{fontWeight:'700',fontSize:24,color:colors.textDark}}>À propos de la bêta</Text>
+  <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>Cette édition est une démonstration autonome de PawStory. Les deux animaux, les rendez-vous et les lieux d'exemple sont fictifs. Vous pouvez ajouter vos propres exemples, modifier et supprimer les données sur ce téléphone. Il n'y a pas de compte réel, d'accès à Supabase ni de synchronisation.</Text>
+  <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>N'utilisez pas de vraies ordonnances, photos sensibles ou données personnelles pendant les essais. Les rappels visibles restent des exemples : les notifications programmées sont désactivées dans cette édition.</Text>
+  <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>Le partage de fichiers et l'ouverture volontaire d'une carte ou d'une source vétérinaire utilisent les applications choisies sur votre téléphone; ils peuvent nécessiter Internet. Ils ne sont jamais déclenchés automatiquement.</Text>
+  <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>Réinitialiser la démo efface les exemples que vous avez ajoutés et recrée les données fictives de départ. Désinstaller cette édition supprime son espace local. Elle est distincte de l'application principale.</Text>
+ </ScrollView>;
+}
 export default function App() {
-  const [screen,setScreen]=useState('onboarding');
-  const [mode,setMode]=useState('signup');
-  const [session,setSession]=useState(null);
-  const [loading,setLoading]=useState(true);
-  useEffect(()=>{
-    if(supabaseConfigError){setLoading(false);return;}
-    let mounted=true;
-    async function init(){
-      try {
-        const {data,error}=await supabase.auth.getSession();
-        if(error) throw error;
-        if(!mounted)return;
-        setSession(data.session);
-        if(!data.session && await AsyncStorage.getItem('onboarding_seen'))setScreen('welcome');
-      } catch(e){if(mounted)setScreen('welcome');}
-      finally {if(mounted)setLoading(false);}
-    }
-    init();
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
-      setSession(s);
-      // Signed-out only, not the initial empty session (keep onboarding for new users).
-      if(event==='SIGNED_OUT') {setScreen('welcome');clearAllHealthNotifications().catch(()=>{});}
-    });
-    return ()=>{mounted=false;subscription.unsubscribe();};
-  },[]);
-  const userId=session?.user.id;
-  useEffect(()=>{
-    if(!userId)return;
-    const sync=()=>syncHealthNotifications(userId).catch(()=>{});
-    supabase.auth.startAutoRefresh();sync();
-    const sub=AppState.addEventListener('change',state=>{
-      if(state==='active'){supabase.auth.startAutoRefresh();sync();}
-      else supabase.auth.stopAutoRefresh();
-    });
-    return ()=>{sub.remove();supabase.auth.stopAutoRefresh();};
-  },[userId]);
-  if(supabaseConfigError) return <View style={{flex:1,padding:24,justifyContent:'center',backgroundColor:colors.background}}><Text style={{color:colors.textDark}}>{supabaseConfigError}</Text></View>;
-  if(loading) return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:colors.background}}><ActivityIndicator size="large" color={colors.primary}/></View>;
-  if(userId) return <AnimalProvider key={userId} userId={userId}><Main onLogout={()=>{setSession(null);setScreen('welcome');}}/></AnimalProvider>;
-  if(screen==='onboarding') return <Onboarding onFinish={m=>{if(m){setMode(m);setScreen('auth');}else setScreen('welcome');}}/>;
-  if(screen==='welcome') return <Welcome onChoice={m=>{setMode(m);setScreen('auth');}} onBack={()=>setScreen('onboarding')}/>;
-  return <Auth mode={mode} onSuccess={()=>{}} onBack={()=>setScreen('welcome')}/>;
+  const [generation,setGeneration]=useState(0);
+  return <View style={{flex:1,backgroundColor:colors.background,paddingTop:Platform.OS==='android'?(StatusBar.currentHeight||0):0}}>
+    <StatusBar barStyle="dark-content" backgroundColor={colors.background}/>
+    <View style={{backgroundColor:'#345B46',paddingHorizontal:12,paddingVertical:8}}>
+      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Bêta</Text>
+      <Text style={{color:'#FFFFFF',fontSize:11}}>Pas de compte ni de synchronisation. Données fictives uniquement.</Text>
+    </View>
+    <AnimalProvider key={String(generation)} userId={DEMO_USER.id}><Main onLogout={()=>setGeneration(n=>n+1)}/></AnimalProvider>
+  </View>;
 }

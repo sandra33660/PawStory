@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "pawstory",
-    "slug": "snack-64a876eb-5d1b-4936-885f-fb8f7c42ef6c",
+    "name": "PawStory Bêta",
+    "slug": "pawstory-beta-local",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,29 +22,26 @@
       },
       "edgeToEdgeEnabled": false,
       "permissions": [
-        "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.VIBRATE"
       ],
-      "package": "com.sandra33.pawstory",
+      "package": "com.sandra33.pawstory.beta",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
-      ]
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "versionCode": 101
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "description": "une app pour la vie de son animal",
-    "extra": {
-      "eas": {
-        "projectId": "7ca24664-cc99-49be-a217-b09cdc8c1b16"
-      }
-    },
+    "description": "Bêta locale avec données fictives, sans compte ni synchronisation.",
     "plugins": [
       "expo-font",
       "@react-native-community/datetimepicker",
-      "expo-notifications",
       [
         "expo-location",
         {
@@ -55,7 +52,8 @@
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false
         }
-      ]
+      ],
+      "./plugins/withNoBetaBackup"
     ]
   }
 }

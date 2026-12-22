@@ -45,7 +45,7 @@ export default function Health({onEmergency}) {
     try {
       if(reminderId)await cancelReminderNotifications(reminderId);
       const result=await syncHealthNotifications(userId);
-      setNotice(result.available?'Notifications locales actualisées (les prochaines échéances).':'Notifications désactivées. Les rappels restent dans le carnet.');
+      setNotice(result.available?'Notifications locales actualisées (les prochaines échéances).':'Mode démo : aucune notification réelle n’est programmée. Les rappels restent dans le carnet local.');
     } catch(e){setNotice('Rappel enregistré, mais notifications non vérifiées : '+e.message);}
   }
   function openForm(r){setError('');setForm(r?{id:r.id,title:r.title,type:r.type,due:r.due_date?new Date(r.due_date):null,repeat:r.repeat_every_days?.toString()||''}:defaultForm());}
@@ -104,7 +104,7 @@ export default function Health({onEmergency}) {
       <Text style={globalStyles.sectionTitle}>RÉPÉTER TOUS LES … JOURS</Text>{field(form.repeat,v=>setForm(f=>({...f,repeat:v})),'Ex : 1, 7, 90','numeric')}
       {button('Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
     </View>:button('+ Ajouter un rappel',()=>openForm())):null}
-    {careActive?button('Activer / vérifier les notifications',()=>action(async()=>{await requestPermissions();await sync();})):null}
+    {careActive?button('Vérifier le mode de notifications (démo)',()=>action(async()=>{await requestPermissions();await sync();})):null}
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>RAPPELS</Text>
     {reminders.map(r=><View key={String(r.id)} style={[globalStyles.card,{padding:14,opacity:r.is_done?0.65:1}]}>
       <Text style={{fontWeight:'600',color:colors.textDark}}>{icons[r.type]} {r.title}</Text>

@@ -35,7 +35,7 @@ export default function HealthDocuments({animal,userId}){
  const button=(label,onPress)=> <TouchableOpacity onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityState={{disabled:busy}} style={[globalStyles.btn,{backgroundColor:colors.health,marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
  return <View style={{marginTop:20}}>
    <Text style={globalStyles.sectionTitle}>📎 DOCUMENTS PRIVÉS</Text>
-   <Text style={{color:colors.textMedium,lineHeight:20,marginBottom:8}}>Ordonnances, factures et résultats. L’accès dans l’app est réservé à votre compte. Aucun document n’est partagé sans votre action.</Text>
+   <Text style={{color:colors.textMedium,lineHeight:20,marginBottom:8}}>Documents de démonstration uniquement. Ils sont conservés dans cette édition locale, sans serveur. N’importez aucun fichier sensible.</Text>
    {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
    {loading||busy?<ActivityIndicator accessibilityLabel="Chargement des documents"/>:null}
    {form?<View style={[globalStyles.card,{padding:14}]}>

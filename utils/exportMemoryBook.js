@@ -24,9 +24,9 @@ async function exportPhotoPdf(animal,entries,{includeLocation=false,poster=false
      const source=FileSystem.cacheDirectory+'paw-book-source-'+Date.now()+'-'+Math.random().toString(36).slice(2);
      let resized=null;
      try{
-       const dl=await FileSystem.downloadAsync(url,source);
-       if(dl.status<200||dl.status>=300)throw Error('Une photo du livre est indisponible.');
-       const img=await manipulateAsync(dl.uri,[{resize:{width:1000}}],{compress:0.72,format:SaveFormat.JPEG,base64:true});
+       if(!url.startsWith('file://'))throw Error('La photo de démonstration doit être locale.');
+       await FileSystem.copyAsync({from:url,to:source});
+       const img=await manipulateAsync(source,[{resize:{width:1000}}],{compress:0.72,format:SaveFormat.JPEG,base64:true});
        resized=img.uri; if(!img.base64)throw Error('Impossible de convertir une photo.');
        encoded+=img.base64.length;if(encoded>maximumEncodedBytes)throw Error('Livre trop volumineux : réduisez la sélection.');
        images.push('data:image/jpeg;base64,'+img.base64);

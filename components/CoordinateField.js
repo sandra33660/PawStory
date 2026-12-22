@@ -11,7 +11,7 @@ export default function CoordinateField({latitude,longitude,onChange,disabled=fa
  return <View style={{marginVertical:10}}>
    <TouchableOpacity onPress={()=>setOpen(!open)} accessibilityRole="button" accessibilityState={{expanded:open}} style={{padding:12,borderRadius:12,backgroundColor:colors.background}}><Text style={{color:colors.textDark,fontWeight:'600'}}>📍 Repère de carte facultatif {open?'−':'+'}</Text></TouchableOpacity>
    {open?<View style={{padding:8}}>
-     <Text style={{color:colors.textMedium,lineHeight:20}}>Un repère est conservé dans votre compte privé, jamais suivi en arrière-plan. Vous pouvez saisir des coordonnées ou choisir une position approximative, puis enregistrer vous-même.</Text>
+     <Text style={{color:colors.textMedium,lineHeight:20}}>Un repère de démo est conservé localement sur ce téléphone, jamais suivi en arrière-plan. Vous pouvez saisir des coordonnées ou choisir une position approximative, puis enregistrer vous-même.</Text>
      {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
      {busy?<ActivityIndicator accessibilityLabel="Recherche de la position"/>:null}
      <TouchableOpacity accessibilityRole="button" disabled={busy||disabled} onPress={capture} style={{padding:12,backgroundColor:colors.card,borderRadius:12,marginVertical:8}}><Text style={{color:colors.primary,fontWeight:'600'}}>Utiliser ma position actuelle (approximative)</Text></TouchableOpacity>

@@ -1,125 +1,25 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
-import { supabase } from '../lib/supabase';
-import { clearAllHealthNotifications } from '../utils/notifications';
+import React,{useState} from 'react';
+import {View,Text,ScrollView,TouchableOpacity,ActivityIndicator,Alert} from 'react-native';
+import {resetDemo} from '../lib/demoClient';
 import globalStyles from '../styles/global';
-import { colors } from '../constants/colors';
-
-export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
-      setLoading(false);
-    });
-  }, []);
-
-  const handleDeleteAccount = async () => {
-    Alert.alert(
-      'Supprimer mon compte',
-      'Toutes vos données (animaux, souvenirs, rappels, photos) seront définitivement supprimées. Cette action est irréversible.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Supprimer', style: 'destructive', onPress: async () => {
-          try {
-            const { data,error } = await supabase.functions.invoke('delete-account',{body:{}});
-            if (error || !data?.deleted) throw error || new Error('Suppression non confirmée');
-            await clearAllHealthNotifications().catch(()=>{});
-            await supabase.auth.signOut({scope:'local'}).catch(()=>{});
-            onLogout();
-          } catch (e) {
-            Alert.alert('Suppression non confirmée', 'Impossible de confirmer la suppression complète. Réessayez ou contactez le support.');
-          }
-        }},
-      ]
-    );
-  };
-
-  const handleChangePassword = async () => {
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(user?.email); if (error) throw error;
-      Alert.alert('Email envoyé !', 'Un lien pour changer votre mot de passe a été envoyé à ' + user?.email);
-    } catch (e) {
-      Alert.alert("Erreur", "Impossible d'envoyer l'email");
-    }
-  };
-
-  const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if(error){ Alert.alert('Erreur',error.message); return; }
-    await clearAllHealthNotifications().catch(()=>{});
-    onLogout();
-  };
-
-  if (loading) return <View style={globalStyles.center}><ActivityIndicator color={colors.primary} /></View>;
-
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[globalStyles.header, { backgroundColor: colors.primary }]}>
-        <TouchableOpacity onPress={onBack}
-          style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 12, padding: 8, paddingHorizontal: 14, marginBottom: 12 }}>
-          <Text style={{ color: 'white', fontSize: 14 }}>← Retour</Text>
-        </TouchableOpacity>
-        <Text style={{ color: 'white', fontSize: 28, fontWeight: '300' }}>Mon profil</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 60 }}>
-        <View style={{ alignItems: 'center', marginBottom: 32 }}>
-          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-            <Text style={{ fontSize: 36 }}>👤</Text>
-          </View>
-          <Text style={{ fontSize: 18, color: colors.textDark, fontWeight: '500' }}>{user?.email}</Text>
-        </View>
-
-        <View style={globalStyles.infoCard}>
-          <Text style={{ fontSize: 20 }}>📧</Text>
-          <View style={{ marginLeft: 14 }}>
-            <Text style={globalStyles.infoLabel}>Email</Text>
-            <Text style={globalStyles.infoValue}>{user?.email}</Text>
-          </View>
-        </View>
-
-        <View style={globalStyles.infoCard}>
-          <Text style={{ fontSize: 20 }}>📅</Text>
-          <View style={{ marginLeft: 14 }}>
-            <Text style={globalStyles.infoLabel}>Membre depuis</Text>
-            <Text style={globalStyles.infoValue}>{new Date(user?.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={[globalStyles.btn, { backgroundColor: colors.primaryLight, marginTop: 32 }]}
-          onPress={handleChangePassword}>
-          <Text style={[globalStyles.btnText, { color: colors.primary }]}>🔑 Changer mon mot de passe</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[globalStyles.btn, { backgroundColor: colors.urgent, marginTop: 12 }]}
-          onPress={handleLogout}>
-          <Text style={globalStyles.btnText}>🚪 Se déconnecter</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[globalStyles.btn, { backgroundColor: '#FFE8E8', marginTop: 12 }]}
-          onPress={handleDeleteAccount}>
-          <Text style={[globalStyles.btnText, { color: colors.urgent }]}>🗑️ Supprimer mon compte</Text>
-        </TouchableOpacity>
-
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 24 }}>
-          <TouchableOpacity onPress={onPrivacy}>
-            <Text style={{ color: colors.primary, fontSize: 12 }}>Politique de confidentialité</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={onLegal}>
-            <Text style={{ color: colors.primary, fontSize: 12 }}>Mentions légales</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={{ textAlign: 'center', color: colors.textLight, fontSize: 11, marginTop: 12, lineHeight: 18 }}>
-          Conformément au RGPD, vous avez le droit de supprimer toutes vos données personnelles.
-          Cette action est irréversible.
-        </Text>
-      </ScrollView>
-    </View>
-  );
+import {colors} from '../constants/colors';
+export default function Profile({onBack,onLogout,onPrivacy}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const reset=()=>Alert.alert('Réinitialiser la démo ?', 'Supprime les données et fichiers ajoutés sur ce téléphone, puis restaure les exemples fictifs. Rien n’est envoyé en ligne.',[
+   {text:'Annuler',style:'cancel'},{text:'Réinitialiser',style:'destructive',onPress:async()=>{
+     setBusy(true);setError('');try{const result=await resetDemo();if(result.error)throw result.error;onLogout();}catch(e){setError(e.message||'Réinitialisation non confirmée.');}finally{setBusy(false);}
+   }}
+ ]);
+ const button=(label,fn)=> <TouchableOpacity onPress={fn} disabled={busy} accessibilityRole="button" style={[globalStyles.btn,{backgroundColor:'#345B46',marginTop:12}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
+ return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:24}}>
+  <TouchableOpacity onPress={onBack} accessibilityRole="button" style={{padding:12}}><Text>← Retour</Text></TouchableOpacity>
+  <Text accessibilityRole="header" style={{fontWeight:'700',fontSize:24,color:colors.textDark}}>Votre espace de démonstration</Text>
+  <Text style={{lineHeight:24,color:colors.textDark,marginTop:14}}>Aucun compte réel, mot de passe ou serveur n’est utilisé. Les données de cette bêta restent sur cet appareil, sauf si vous choisissez un partage ou une carte externe.</Text>
+  <Text style={{lineHeight:24,color:colors.textDark,marginTop:14}}>Testez librement avec des exemples fictifs : animaux, journal, soins, lieux et fichiers. Les notifications ne sont pas programmées dans cette démonstration.</Text>
+  {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
+  {busy?<ActivityIndicator/>:null}
+  {button('À propos des données de la démo',onPrivacy)}
+  {button('Réinitialiser la démo',reset)}
+  {button('Retour à PawStory',onBack)}
+ </ScrollView>;
 }

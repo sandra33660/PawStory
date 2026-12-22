@@ -1,0 +1,105 @@
+name: PawStory Android beta (local demo)
+on:
+  push:
+    branches: ['dot/pawstory-beta']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: npm test
+      - name: Prepare Android SDK and native project
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          npx expo prebuild --platform android --clean --no-install
+      - name: Build standalone test APK (release bundle, debug signing)
+        working-directory: android
+        run: |
+          if [ ! -f app/debug.keystore ]; then
+            keytool -genkeypair -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,x86_64 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - name: Verify APK, signature, standalone bundle and separate package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-beta
+          SDK_BIN="$ANDROID_HOME/build-tools/36.0.0"
+          INPUT="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print | head -n 1)"
+          test -s "$INPUT"
+          OUTPUT=dist-beta/PawStory-beta.apk
+          if "$SDK_BIN/apksigner" verify "$INPUT"; then
+            cp "$INPUT" "$OUTPUT"
+          else
+            "$SDK_BIN/zipalign" -P 16 -f 4 "$INPUT" dist-beta/aligned.tmp.apk
+            "$SDK_BIN/apksigner" sign --ks android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$OUTPUT" dist-beta/aligned.tmp.apk
+            rm dist-beta/aligned.tmp.apk
+          fi
+          "$SDK_BIN/apksigner" verify --verbose --print-certs "$OUTPUT" | tee dist-beta/verification.txt
+          "$SDK_BIN/aapt" dump badging "$OUTPUT" | tee -a dist-beta/verification.txt
+          grep -F "package: name='com.sandra33.pawstory.beta'" dist-beta/verification.txt
+          grep -F "application-label:'PawStory Bêta'" dist-beta/verification.txt
+          grep -F "'arm64-v8a'" dist-beta/verification.txt
+          grep -F "'x86_64'" dist-beta/verification.txt
+          unzip -p "$OUTPUT" assets/index.android.bundle > /tmp/pawstory-js-bundle
+          test -s /tmp/pawstory-js-bundle
+          wc -c /tmp/pawstory-js-bundle | tee -a dist-beta/verification.txt
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$OUTPUT" > /tmp/pawstory-manifest.xml
+          python3 scripts/verify-beta-manifest.py /tmp/pawstory-manifest.xml | tee -a dist-beta/verification.txt
+          (cd dist-beta && sha256sum PawStory-beta.apk > SHA256.txt)
+      - name: Upload beta APK (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawStory-beta-Android
+          path: dist-beta/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PawStory-beta-Android
+          path: dist-beta
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise local demo on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/smoke-beta.sh
+      - name: Collect smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawStory-beta-smoke-evidence
+          path: beta-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
