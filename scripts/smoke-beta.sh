@@ -8,6 +8,9 @@ adb install -r dist-beta/PawStory-beta.apk
 adb shell svc wifi disable
 adb shell svc data disable
 adb shell am start -n "$PKG/.MainActivity"
+SIZE="$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')"
+WIDTH="${SIZE%x*}"; HEIGHT="${SIZE#*x}"
+echo "Screen: $WIDTH x $HEIGHT"
 dump() {
   adb shell uiautomator dump /sdcard/paw-ui.xml >/dev/null 2>&1 || return 1
   adb exec-out cat /sdcard/paw-ui.xml > beta-smoke/ui.xml
@@ -36,7 +39,7 @@ for n in root.iter('node'):
     t=n.get('text','');d=n.get('content-desc','')
     if t==label or d==label or (d.startswith(label+' ') and d):
         b=re.findall(r'\d+',n.get('bounds',''))
-        if len(b)==4:
+        if len(b)==4 and int(b[2])>int(b[0]) and int(b[3])>int(b[1]):
             score=1 if (t==label or d==label) else 0
             found.append((score,(int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2))
 if found:
@@ -45,9 +48,10 @@ if found:
 PY
 )"
     if [ -n "$xy" ]; then adb shell input tap $xy; sleep 1; return 0; fi
-    adb shell input swipe 500 1400 500 600 350
+    adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH*50/100))" "$((HEIGHT*30/100))" 450
     sleep 1
   done
+  adb exec-out screencap -p > beta-smoke/failure.png
   echo "Could not tap $text" >&2; return 1
 }
 see "DEMO LOCALE"
@@ -63,7 +67,10 @@ see "NOUVEAU RAPPEL"
 tap_label "Ex : Traitement du soir"
 adb shell input text 'Test%sbeta%sCI'
 adb shell input keyevent BACK
+see "Test beta CI"
+adb exec-out screencap -p > beta-smoke/form.png
 tap_label "Enregistrer"
+see "+ Ajouter un rappel"
 see "Test beta CI"
 adb shell am force-stop "$PKG"
 adb shell am start -n "$PKG/.MainActivity"
