@@ -89,6 +89,7 @@ export default function Places(){
       <View style={{flexDirection:'row',flexWrap:'wrap'}}>{placeCategories.map(c=>chip(c.label,()=>setForm(f=>({...f,category:c.key})),form.category===c.key))}</View>
       <CoordinateField latitude={form.latitude} longitude={form.longitude} disabled={busy} onChange={patch=>setForm(f=>f?{...f,...patch}:f)}/>
       <Text style={globalStyles.sectionTitle}>ACCUEIL DE MON ANIMAL</Text>
+      <Text style={{color:colors.textMedium,lineHeight:20}}>Précisez l’espèce, le gabarit ou le nombre d’animaux dans les notes si cela change les conditions.</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap'}}>{acceptanceOptions.map(o=>chip(o.label,()=>setForm(f=>({...f,acceptance:o.key,verified_on:o.key==='unknown'?'':f.verified_on||toSupabaseDate(new Date()),method:o.key==='unknown'?'':f.method})),form.acceptance===o.key))}</View>
       {form.acceptance!=='unknown'?<>
         <Text style={globalStyles.sectionTitle}>COMMENT AI-JE VÉRIFIÉ ?</Text>
@@ -100,7 +101,7 @@ export default function Places(){
       <TextInput style={[globalStyles.input,{minHeight:110,textAlignVertical:'top'}]} value={form.notes} onChangeText={notes=>setForm(f=>({...f,notes}))} maxLength={1000} multiline placeholder="Conditions, frais, horaires ou impressions personnelles" accessibilityLabel="Notes privées"/>
       {chip(form.favorite?'★ Favori':'☆ Ajouter aux favoris',()=>setForm(f=>({...f,favorite:!f.favorite})),!!form.favorite)}
       {button('Enregistrer ce lieu privé',save)}{chip('Annuler',()=>setForm(null))}
-    </>:button('+ Ajouter un lieu',()=>setForm(blank()))}
+    </View>:button('+ Ajouter un lieu',()=>setForm(blank()))}
     <TextInput style={[globalStyles.input,{marginTop:12}]} value={filter} onChangeText={setFilter} placeholder="Rechercher dans mes lieux" accessibilityLabel="Rechercher dans mes lieux"/>
     {chip(favorites?'Afficher tous les lieux':'Afficher uniquement mes favoris',()=>setFavorites(v=>!v),favorites)}
     {visible.map(p=><View key={String(p.id)} style={[globalStyles.card,{padding:14,marginTop:12}]}>
