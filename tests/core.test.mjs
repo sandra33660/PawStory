@@ -36,7 +36,7 @@ test('PDF is multi-page, contains escaped data and valid cross-reference offsets
 });
 test('reconciliation cancels deleted reminders, duplicates and obsolete titles',()=>{
   const planned=notificationPlan([sample],date(22),3);
-  const old=(identifier,p,data={})=>({identifier,content:{data:{userId:'owner',scheduleKey:p.key,label:p.title,animal:p.animal,...data}}});
+  const old=(identifier,p,data={})=>({identifier,content:{data:{userId:'owner',scheduleKey:p.key,label:p.title,animal:p.animal,animalId:p.animalId,...data}}});
   const result=reconcilePlan(planned,[old('keep',planned[0]),old('duplicate',planned[0]),old('title-change',planned[1],{label:'old'}),old('deleted',{...planned[2],key:'deleted'}),old('another-account',planned[2],{userId:'other'})],'owner');
   assert.deepEqual(result.cancel,['duplicate','title-change','deleted','another-account']);
   assert.deepEqual(result.schedule.map(x=>x.key),planned.slice(1).map(x=>x.key));

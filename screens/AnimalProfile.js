@@ -1,9 +1,11 @@
 import React,{useEffect,useState} from 'react';
-import {View,Text,ScrollView,TextInput,TouchableOpacity,Image,ActivityIndicator,Platform} from 'react-native';
+import {View,Text,ScrollView,TextInput,TouchableOpacity,Image,ActivityIndicator,Platform,Alert,Linking} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import {supabase} from '../lib/supabase';
 import {useAnimals} from '../lib/AnimalContext';
+import {archivePatch,restorePatch} from '../utils/lifeModel.mjs';
+import {pauseAnimalNotifications,syncHealthNotifications} from '../utils/notifications';
 import {uploadPhoto,removePhotos} from '../lib/photos';
 import {formatDateFR,toSupabaseDate,localDate} from '../utils/dateUtils';
 import globalStyles from '../styles/global';
@@ -48,6 +50,40 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
       if(animal.photo_url)await removePhotos([animal.photo_url]).catch(()=>setError('Photo changée, ancienne photo non supprimée.'));
     }catch(e){if(path&&!committed)await removePhotos([path]).catch(()=>{});setError(e.message);}finally{setBusy(false);}
   };
+  const changePreferences=async(patch)=>{
+    if(!animal||busy)return;setBusy(true);setError('');
+    let updated=false, cancellationError=null;
+    try{
+      let reminderIds=[];
+      if(patch.care_paused){
+        const result=await supabase.from('health_reminders').select('id').eq('animal_id',animal.id);
+        if(result.error)throw result.error;
+        reminderIds=result.data.map(r=>r.id);
+      }
+      const result=await supabase.from('animals').update(patch).eq('id',animal.id).eq('user_id',userId).select().single();
+      if(result.error)throw result.error;
+      updated=true;
+      if(patch.care_paused)await pauseAnimalNotifications(animal.id,reminderIds).catch(e=>{cancellationError=e;});
+      await refresh(animal.id);
+      if('care_paused' in patch){
+        try{await syncHealthNotifications(userId);cancellationError=null;}catch(e){cancellationError=e;}
+      }
+      if(cancellationError)setError('Préférence enregistrée, mais les notifications de cet appareil n’ont pas pu être vérifiées. Ouvrez à nouveau l’app dès que possible.');
+    }catch(e){setError(updated?'Préférence enregistrée, actualisation non confirmée. '+e.message:e.message);}finally{setBusy(false);}
+  };
+  const confirmArchive=()=>Alert.alert('Choisir un espace privé','Votre journal, vos photos et vos documents seront conservés. Les rappels et souvenirs automatiques seront désactivés pour cet animal.',[
+    {text:'Annuler',style:'cancel'},
+    {text:'Archiver le profil',onPress:()=>changePreferences(archivePatch('archive'))},
+    {text:'Créer un espace souvenir',onPress:()=>changePreferences(archivePatch('memorial'))}
+  ]);
+  const resume=()=>Alert.alert('Réactiver les rappels ?', 'Les rappels non terminés seront à nouveau pris en compte. Vérifiez les anciennes échéances.',[
+    {text:'Annuler',style:'cancel'},{text:'Réactiver',onPress:()=>changePreferences({care_paused:false})}
+  ]);
+  const vetCall=()=>{
+    const number=String(animal?.vet_phone||'').trim();
+    if(!/^[+\d][\d\s().-]{5,24}$/.test(number)){setError('Le numéro du vétérinaire n’est pas renseigné ou est invalide.');return;}
+    Linking.openURL('tel:'+number.replace(/[^\d+]/g,'')).catch(()=>setError('Impossible d’ouvrir le téléphone.'));
+  };
   const button=(label,fn)=> <TouchableOpacity disabled={busy} onPress={fn} style={[globalStyles.btn,{backgroundColor:colors.primary,marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
   if(loading)return <View style={globalStyles.center}><ActivityIndicator/></View>;
   return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
@@ -64,10 +100,21 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
         {animal.photo_display?<Image source={{uri:animal.photo_display}} style={{width:110,height:110,borderRadius:24}}/>:<Text style={{fontSize:64}}>🐾</Text>}
         <Text style={{color:colors.primary,textAlign:'center'}}>Modifier la photo</Text>
       </TouchableOpacity>
-      <Text style={[globalStyles.title,{textAlign:'center',marginTop:8}]}>{animal.name}</Text><Text style={{textAlign:'center',marginBottom:16}}>{animal.species} · {currentAge(animal.birthdate)}</Text>
+      <Text style={[globalStyles.title,{textAlign:'center',marginTop:8}]}>{animal.name}</Text><Text style={{textAlign:'center',marginBottom:16}}>{animal.species}{animal.archived_at?' · Profil archivé':(' · '+currentAge(animal.birthdate))}</Text>
       {fields.filter(([,k])=>animal[k]!=null&&animal[k]!=='').map(([label,key])=><View key={key} style={globalStyles.infoCard}><View><Text style={globalStyles.infoLabel}>{label}</Text><Text style={globalStyles.infoValue}>{animal[key]}{key==='weight'?' kg':''}</Text></View></View>)}
       {animal.birthdate?<View style={globalStyles.infoCard}><Text>Date de naissance : {formatDateFR(animal.birthdate)}</Text></View>:null}
       {button('📖 Voir le journal et l’album',onJournal)}
+      {animal.vet_phone&&!animal.archived_at?button('📞 Ouvrir le numéro du vétérinaire',vetCall):null}
+      <View style={[globalStyles.card,{padding:16,marginTop:16}]}>
+        <Text style={{fontWeight:'600',color:colors.textDark,marginBottom:8}}>Préférences de ce compagnon</Text>
+        {animal.archived_at?<><Text style={{color:colors.textMedium,lineHeight:20}}>Ce profil est privé et en archive. Aucun rappel de soins, ni souvenir automatique. Le journal reste accessible quand vous le souhaitez.</Text>
+          {button('Restaurer le profil (rappels en pause)',()=>changePreferences(restorePatch()))}</>:<>
+          <Text style={{color:colors.textMedium,lineHeight:20}}>{animal.care_paused?'Rappels en pause.':'Rappels actifs.'} {animal.hide_memories?'Souvenirs automatiques masqués.':'Souvenirs automatiques affichés.'}</Text>
+          {animal.care_paused?button('Réactiver les rappels',resume):button('Mettre les rappels en pause',()=>changePreferences({care_paused:true}))}
+          {button(animal.hide_memories?'Afficher les souvenirs automatiques':'Masquer les souvenirs automatiques',()=>changePreferences({hide_memories:!animal.hide_memories}))}
+          {button('Archiver / espace souvenir',confirmArchive)}
+        </>}
+      </View>
       {button('Modifier la fiche',()=>{setForm({...empty(),...animal,weight:animal.weight?.toString()||''});setCreating(false);})}
       {button('+ Ajouter un autre animal',startAdd)}{button('📚 Guide de soins',onGuide)}
     </>}

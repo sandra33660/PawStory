@@ -14,20 +14,22 @@ Deno.serve(async req=>{
   if(authError||!user)return json({error:'Unauthorized'},401);
   const service=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   // Never trust a user id supplied by the request. Files are restricted to the verified caller's prefix.
-  const bucket=service.storage.from('photos');
-  async function listFiles(prefix:string):Promise<string[]> {
+  async function listFiles(bucket:ReturnType<typeof service.storage.from>,prefix:string):Promise<string[]> {
     const paths:string[]=[];
     for(let offset=0;;offset+=100){
       const {data,error}=await bucket.list(prefix,{limit:100,offset,sortBy:{column:'name',order:'asc'}});
       if(error)throw error;
-      for(const entry of data||[]){const path=prefix+'/'+entry.name;if(entry.id)paths.push(path);else paths.push(...await listFiles(path));}
+      for(const entry of data||[]){const path=prefix+'/'+entry.name;if(entry.id)paths.push(path);else paths.push(...await listFiles(bucket,path));}
       if(!data||data.length<100)break;
     }
     return paths;
   }
   try {
-    const paths=await listFiles(user.id);
-    for(let i=0;i<paths.length;i+=100){const {error}=await bucket.remove(paths.slice(i,i+100));if(error)throw error;}
+    for(const name of ['photos','health-documents']){
+      const bucket=service.storage.from(name);
+      const paths=await listFiles(bucket,user.id);
+      for(let i=0;i<paths.length;i+=100){const {error}=await bucket.remove(paths.slice(i,i+100));if(error)throw error;}
+    }
     const {error:dbError}=await service.rpc('delete_pawstory_data',{p_user_id:user.id});
     if(dbError)throw dbError;
     const {error:deleteError}=await service.auth.admin.deleteUser(user.id);

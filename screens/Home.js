@@ -2,24 +2,29 @@ import React,{useEffect,useState} from 'react';
 import { View,Text,ScrollView,TouchableOpacity,ActivityIndicator,Image,Share } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAnimals } from '../lib/AnimalContext';
+import { canScheduleCare,allowSurpriseMemory } from '../utils/lifeModel.mjs';
 import { signedPhoto } from '../lib/photos';
 import { formatDateFR,toSupabaseDate } from '../utils/dateUtils';
 import globalStyles from '../styles/global';
 import {colors} from '../constants/colors';
 
 export default function Home({onProfile,onGuide,onHealth,onJournal,onAddAnimal}) {
-  const {animal,animals,userId,loading:animalLoading}=useAnimals();
+  const {animal,animals,userId,select,loading:animalLoading}=useAnimals();
+  const careAnimals=animals.filter(canScheduleCare);
+  const activeMemory=allowSurpriseMemory(animal);
   const [reminders,setReminders]=useState([]),[memory,setMemory]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
   useEffect(()=>{
     let active=true;setMemory(null);setError('');setReminders([]);
     if(!animals.length){setLoading(false);return;}
     setLoading(true);
     async function load(){
-      const ids=animals.map(a=>a.id);
-      const result=await supabase.from('health_reminders').select('*').in('animal_id',ids).eq('is_done',false).order('due_date');
-      if(result.error)throw result.error;
-      if(active)setReminders(result.data||[]);
-      if(!animal)return;
+      const ids=animals.filter(canScheduleCare).map(a=>a.id);
+      if(ids.length){
+        const result=await supabase.from('health_reminders').select('*').in('animal_id',ids).eq('is_done',false).order('due_date');
+        if(result.error)throw result.error;
+        if(active)setReminders(result.data||[]);
+      }
+      if(!allowSurpriseMemory(animal))return;
       const journals=await supabase.from('journal_entries').select('*').eq('animal_id',animal.id).order('entry_date',{ascending:false});
       if(journals.error)throw journals.error;
       const today=toSupabaseDate(new Date());
@@ -32,18 +37,19 @@ export default function Home({onProfile,onGuide,onHealth,onJournal,onAddAnimal})
     return ()=>{active=false;};
   },[animal?.id,animals]);
   const today=new Date(),end=new Date();end.setHours(23,59,59,999);
-  const due=reminders.filter(r=>r.due_date&&new Date(r.due_date)<=end);
-  const next=reminders.filter(r=>r.due_date&&new Date(r.due_date)>end).slice(0,3);
+  const current=reminders.filter(r=>careAnimals.some(a=>a.id===r.animal_id));
+  const due=current.filter(r=>r.due_date&&new Date(r.due_date)<=end);
+  const next=current.filter(r=>r.due_date&&new Date(r.due_date)>end).slice(0,3);
   const byId=new Map(animals.map(a=>[a.id,a.name]));
-  const list=(items)=>items.map(r=><View key={String(r.id)} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:colors.background}}>
+  const list=(items)=>items.map(r=><TouchableOpacity accessibilityRole="button" onPress={()=>{select(r.animal_id).then(onHealth).catch(e=>setError(e.message));}} key={String(r.id)} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:colors.background}}>
     <Text style={{fontWeight:'600',color:colors.textDark}}>{byId.get(r.animal_id)} · {r.title}</Text>
     <Text style={{color:new Date(r.due_date)<today?colors.urgent:colors.textLight}}>{r.type} · {new Date(r.due_date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</Text>
-  </View>);
+  </TouchableOpacity>);
   const action=(title,onPress)=><TouchableOpacity onPress={onPress} style={[globalStyles.actionBtn,{backgroundColor:colors.background,marginTop:8}]}><Text style={{color:colors.primary,fontWeight:'600'}}>{title}</Text></TouchableOpacity>;
   return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{paddingBottom:30}}>
     <View style={globalStyles.header}>
       <Text style={globalStyles.headerSub}>Bonjour 👋</Text>
-      <Text style={globalStyles.headerTitle}>{animal?'Comment va '+animal.name+' ?':'Bienvenue sur PawStory'}</Text>
+      <Text style={globalStyles.headerTitle}>{animal?.archived_at?'Espace personnel':animal?'Comment va '+animal.name+' ?':'Bienvenue sur PawStory'}</Text>
       <View style={{flexDirection:'row',gap:10,marginTop:10}}>
         <TouchableOpacity onPress={onGuide}><Text style={{color:'white'}}>📚 Guide</Text></TouchableOpacity>
         <TouchableOpacity onPress={onProfile}><Text style={{color:'white'}}>👤 Profil</Text></TouchableOpacity>
@@ -52,14 +58,15 @@ export default function Home({onProfile,onGuide,onHealth,onJournal,onAddAnimal})
     <View style={{padding:20}}>
       {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
       {loading||animalLoading?<ActivityIndicator/>:null}
-      {!animal? <View style={[globalStyles.card,{padding:16}]}><Text>Ajoutez votre premier compagnon.</Text>{action('+ Ajouter un animal',onAddAnimal)}</View>:<>
+      {!animal? <View style={[globalStyles.card,{padding:16}]}><Text>{animals.length?'Vos archives restent disponibles depuis le sélecteur.':'Ajoutez votre premier compagnon.'}</Text>{action('+ Ajouter un animal',onAddAnimal)}</View>:<>
+      {animal.archived_at?<View style={[globalStyles.card,{padding:16}]}><Text style={{fontWeight:'600',color:colors.textDark}}>Vos souvenirs restent disponibles, à votre rythme.</Text>{action('Ouvrir le journal',onJournal)}{action('Consulter le carnet et les documents',onHealth)}</View>:<>
       <View style={[globalStyles.card,{padding:16}]}>
         <Text style={{fontSize:18,fontWeight:'600',color:colors.textDark}}>Aujourd'hui · {formatDateFR(today)}</Text>
         {due.length?list(due):<Text style={{marginTop:10,color:colors.textLight}}>Aucun soin planifié aujourd'hui.</Text>}
         {next.length?<><Text style={{fontWeight:'600',marginTop:14}}>À venir</Text>{list(next)}</>:null}
         {action('Ouvrir le carnet santé',onHealth)}
       </View>
-      <View style={[globalStyles.card,{padding:16}]}>
+      {activeMemory?<View style={[globalStyles.card,{padding:16}]}>
         <Text style={{fontSize:18,fontWeight:'600',color:colors.textDark}}>{memory?.anniversary?'✨ Souvenir du jour':'✨ Un souvenir à revivre'}</Text>
         {memory?<>
           {memory.photo?<Image source={{uri:memory.photo}} style={{width:'100%',height:160,borderRadius:12,marginTop:8}}/>:null}
@@ -68,7 +75,8 @@ export default function Home({onProfile,onGuide,onHealth,onJournal,onAddAnimal})
           {action('Partager le souvenir',()=>Share.share({message:[memory.emoji,memory.title,formatDateFR(memory.entry_date),memory.content].filter(Boolean).join('\n')}).catch(e=>setError(e.message)))}
         </>:<Text style={{color:colors.textLight,marginTop:8}}>Le journal conserve les moments précieux, même les plus petits.</Text>}
         {action('📖 Ouvrir le journal',onJournal)}
-      </View>
+      </View>:<View style={[globalStyles.card,{padding:16}]}>{action('📖 Ouvrir le journal',onJournal)}</View>}
+      </>}
       </>}
     </View>
   </ScrollView>;

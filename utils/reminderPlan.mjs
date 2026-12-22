@@ -36,7 +36,7 @@ export function notificationPlan(reminders, now = new Date(), cap = 60) {
       if (due > now) {
         const times = repeat && repeat < 2 ? [[due, 'due']] : [[addCalendarDays(due,-1),'before'],[due,'due']];
         for (const [at, kind] of times) if (at > now) {
-          plan.push({ key: reminder.id + ':' + at.toISOString() + ':' + kind, reminderId: String(reminder.id), date: at, kind, title: reminder.title, animal: reminder.animal_name || '' });
+          plan.push({ key: reminder.id + ':' + at.toISOString() + ':' + kind, reminderId: String(reminder.id), date: at, kind, title: reminder.title, animal: reminder.animal_name || '', animalId: reminder.animal_id==null?null:String(reminder.animal_id) });
         }
       }
       if (!repeat) break;
@@ -51,7 +51,7 @@ export function reconcilePlan(plan,existing,userId){
   const kept=new Set(),cancel=[];
   for(const item of existing){
     const data=item.content.data||{},desired=wanted.get(data.scheduleKey);
-    if(data.userId===userId&&desired&&data.label===desired.title&&data.animal===desired.animal&&!kept.has(data.scheduleKey))kept.add(data.scheduleKey);
+    if(data.userId===userId&&desired&&data.label===desired.title&&data.animal===desired.animal&&(data.animalId||null)===desired.animalId&&!kept.has(data.scheduleKey))kept.add(data.scheduleKey);
     else cancel.push(item.identifier);
   }
   return {cancel,schedule:plan.filter(item=>!kept.has(item.key))};

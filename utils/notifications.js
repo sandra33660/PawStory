@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationPlan, reconcilePlan } from './reminderPlan.mjs';
+import { canScheduleCare } from './lifeModel.mjs';
 import { supabase } from '../lib/supabase';
 
 Notifications.setNotificationHandler({
@@ -30,9 +31,10 @@ async function reconcile(userId) {
   // Only authenticated owner; read successful server state before touching the local queue.
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || user?.id !== userId) throw authError || new Error('Session expirée.');
-  const { data: animals, error } = await supabase.from('animals').select('id,name').eq('user_id', userId);
+  const { data: animals, error } = await supabase.from('animals').select('id,name,archived_at,care_paused').eq('user_id', userId);
   if (error) throw error;
-  const ids = animals.map(a=>a.id);
+  const activeAnimals=animals.filter(canScheduleCare);
+  const ids = activeAnimals.map(a=>a.id);
   let rows = [];
   if (ids.length) {
     const result = await supabase.from('health_reminders').select('*').in('animal_id',ids);
@@ -55,7 +57,7 @@ async function reconcile(userId) {
   for (const item of diff.schedule) {
     await Notifications.scheduleNotificationAsync({
       content: { title: item.kind === 'before' ? '🐾 Rappel demain' : '🐾 Rappel santé', body: [item.animal,item.title].filter(Boolean).join(' : '), sound:true,
-        data: { userId, reminderId:item.reminderId, scheduleKey:item.key, label:item.title, animal:item.animal } },
+        data: { userId, reminderId:item.reminderId, scheduleKey:item.key, label:item.title, animal:item.animal, animalId:item.animalId } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date:item.date, ...(Platform.OS==='android' ? { channelId:'health' } : {}) },
     });
   }
@@ -72,6 +74,22 @@ export function cancelReminderNotifications(reminderId){
     if(Platform.OS==='web')return;
     const existing=await Notifications.getAllScheduledNotificationsAsync();
     for(const n of existing)if(n.content.data?.reminderId===String(reminderId))await Notifications.cancelScheduledNotificationAsync(n.identifier);
+  });
+  chain=job;
+  return job;
+}
+
+export function pauseAnimalNotifications(animalId,reminderIds=[]){
+  const job=chain.catch(()=>{}).then(async()=>{
+    if(Platform.OS==='web')return;
+    const known=new Set(reminderIds.map(String));
+    const existing=await Notifications.getAllScheduledNotificationsAsync();
+    for(const n of existing){
+      const data=n.content.data||{};
+      // v1 scheduled untagged notifications; migration will rebuild active pets' queue.
+      if(data.animalId===String(animalId)||known.has(String(data.reminderId))||(!data.animalId&&!data.reminderId))
+        await Notifications.cancelScheduledNotificationAsync(n.identifier);
+    }
   });
   chain=job;
   return job;
