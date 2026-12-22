@@ -23,10 +23,14 @@ jobs:
           java-version: '17'
       - run: npm ci
       - run: npm test
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
       - name: Prepare Android SDK and native project
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          SDKMANAGER="$(command -v sdkmanager || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
           npx expo prebuild --platform android --clean --no-install
       - name: Build standalone test APK (release bundle, debug signing)
         working-directory: android
@@ -60,7 +64,9 @@ jobs:
           unzip -p "$OUTPUT" assets/index.android.bundle > /tmp/pawstory-js-bundle
           test -s /tmp/pawstory-js-bundle
           wc -c /tmp/pawstory-js-bundle | tee -a dist-beta/verification.txt
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$OUTPUT" > /tmp/pawstory-manifest.xml
+          APKANALYZER="$(command -v apkanalyzer || find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -print -quit)"
+          test -x "$APKANALYZER"
+          "$APKANALYZER" manifest print "$OUTPUT" > /tmp/pawstory-manifest.xml
           python3 scripts/verify-beta-manifest.py /tmp/pawstory-manifest.xml | tee -a dist-beta/verification.txt
           (cd dist-beta && sha256sum PawStory-beta.apk > SHA256.txt)
       - name: Upload beta APK (not a release)
