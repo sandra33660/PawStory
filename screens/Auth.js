@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
 import { supabase } from '../lib/supabase';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
@@ -17,11 +17,11 @@ export default function Auth({ mode, onSuccess, onBack }) {
     setError('');
     try {
       if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (!error) { setEmailSent(true); return; }
+        const { error } = await supabase.auth.signUp({ email: email.trim(), password });
+        if (!error) { setEmailSent(true); setLoading(false); return; }
         if (error) throw error;
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       }
       onSuccess();

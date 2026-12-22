@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { supabase } from '../lib/supabase';
+import { clearAllHealthNotifications } from '../utils/notifications';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
 
@@ -23,20 +24,13 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
         { text: 'Annuler', style: 'cancel' },
         { text: 'Supprimer', style: 'destructive', onPress: async () => {
           try {
-            const { data: { user } } = await supabase.auth.getUser();
-            await supabase.rpc('delete_user_data', { user_id_param: user.id });
-            const { data: { session } } = await supabase.auth.getSession();
-            await fetch('https://bkpfezreeqilupdnroac.supabase.co/functions/v1/dynamic-action', {
-              method: 'POST',
-              headers: {
-                'Authorization': `Bearer ${session.access_token}`,
-                'Content-Type': 'application/json',
-              },
-            });
-            await supabase.auth.signOut();
+            const { error } = await supabase.functions.invoke('delete-account',{body:{}});
+            if (error) throw error;
+            await clearAllHealthNotifications();
+            await supabase.auth.signOut({scope:'local'});
             onLogout();
           } catch (e) {
-            Alert.alert('Erreur', 'Impossible de supprimer le compte');
+            Alert.alert('Suppression non confirmée', 'Impossible de confirmer la suppression complète. Réessayez ou contactez le support.');
           }
         }},
       ]
@@ -45,7 +39,7 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
 
   const handleChangePassword = async () => {
     try {
-      await supabase.auth.resetPasswordForEmail(user?.email);
+      const { error } = await supabase.auth.resetPasswordForEmail(user?.email); if (error) throw error;
       Alert.alert('Email envoyé !', 'Un lien pour changer votre mot de passe a été envoyé à ' + user?.email);
     } catch (e) {
       Alert.alert("Erreur", "Impossible d'envoyer l'email");
@@ -53,7 +47,9 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if(error){ Alert.alert('Erreur',error.message); return; }
+    await clearAllHealthNotifications().catch(()=>{});
     onLogout();
   };
 
