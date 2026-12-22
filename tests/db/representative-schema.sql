@@ -28,5 +28,5 @@ alter table public.health_reminders enable row level security;
 create policy legacy_open_animals on public.animals for all to public using(true) with check(true);
 create policy legacy_open_journal on public.journal_entries for all to public using(true) with check(true);
 create policy legacy_open_health on public.health_reminders for all to public using(true) with check(true);
-create function public.delete_user_data(user_id_param uuid) returns void language plpgsql as $begin return; end$;
+create function public.delete_user_data(user_id_param uuid) returns void language plpgsql as $$begin return; end;$$;
 insert into storage.buckets(id,name,public) values('photos','photos',true);
