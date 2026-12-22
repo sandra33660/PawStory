@@ -4,13 +4,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { manipulateAsync,SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { signedPhoto } from '../lib/photos';
-import { memoryBookHtml } from './lifeModel.mjs';
-export const maximumBookEntries=20,maximumBookPhotos=40;
+import { memoryBookHtml,memoryPosterHtml } from './lifeModel.mjs';
+export const maximumBookEntries=20,maximumBookPhotos=40,maximumPosterPhotos=9;
 const maximumEncodedBytes=20*1024*1024;
-export async function exportMemoryBook(animal,entries,includeLocation=false){
+async function exportPhotoPdf(animal,entries,{includeLocation=false,poster=false,theme='cream',includeCaptions=true}={}){
  if(!entries.length||entries.length>maximumBookEntries)throw Error('Sélectionnez entre 1 et 20 souvenirs.');
  const count=entries.reduce((sum,e)=>sum+(e.photos?.length||0),0);
- if(count>maximumBookPhotos)throw Error('Limitez votre sélection à 40 photos par livre.');
+ if(poster&&(!count||count>maximumPosterPhotos))throw Error('Choisissez entre 1 et 9 photos pour une affiche.');
+ if(!poster&&count>maximumBookPhotos)throw Error('Limitez votre sélection à 40 photos par livre.');
  if(Platform.OS==='web')throw Error('Export photo disponible depuis l’application mobile.');
  if(!(await Sharing.isAvailableAsync()))throw Error('Partage non disponible sur cet appareil.');
  let encoded=0;
@@ -36,7 +37,10 @@ export async function exportMemoryBook(animal,entries,includeLocation=false){
    }
    assembled.push({...entry,images});
  }
- const {uri}=await Print.printToFileAsync({html:memoryBookHtml(animal.name,assembled,{includeLocation}),width:595,height:842});
- try{await Sharing.shareAsync(uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf',dialogTitle:'Livre des souvenirs PawStory'});}
+ const {uri}=await Print.printToFileAsync({html:poster?memoryPosterHtml(animal.name,assembled,{theme,includeCaptions}):memoryBookHtml(animal.name,assembled,{includeLocation}),width:595,height:842});
+ try{await Sharing.shareAsync(uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf',dialogTitle:poster?'Affiche souvenir PawStory':'Livre des souvenirs PawStory'});}
  finally{await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>{});}
 }
+
+export const exportMemoryBook=(animal,entries,includeLocation=false)=>exportPhotoPdf(animal,entries,{includeLocation});
+export const exportMemoryPoster=(animal,entries,theme='cream',includeCaptions=true)=>exportPhotoPdf(animal,entries,{poster:true,theme,includeCaptions});

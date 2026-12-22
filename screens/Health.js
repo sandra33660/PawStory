@@ -17,7 +17,7 @@ const icons={'Vaccin':'💉','Médicament':'💊','Vermifuge':'🐛','Anti-puces
 const defaultForm=()=>({id:null,title:'',type:'Vaccin',due:new Date(Date.now()+3600000),repeat:''});
 const displayDate=value=>value?new Date(value).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Sans date';
 
-export default function Health() {
+export default function Health({onEmergency}) {
   const {animal,userId,refresh}=useAnimals();
   const careActive=canScheduleCare(animal);
   const [reminders,setReminders]=useState([]),[events,setEvents]=useState([]),[weights,setWeights]=useState([]);
@@ -82,6 +82,7 @@ export default function Health() {
   if(!animal)return <View style={globalStyles.center}><Text>Ajoutez d'abord un animal.</Text></View>;
   return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
     <Text style={{fontWeight:'600',fontSize:24,color:colors.textDark}}>💊 Santé de {animal.name}</Text>
+    {!animal.archived_at?<TouchableOpacity accessibilityRole="button" onPress={onEmergency} style={{padding:12,borderRadius:12,marginTop:8,backgroundColor:"#F8E8E4"}}><Text style={{color:"#8E382D",fontWeight:"600"}}>Trouver une aide vétérinaire / urgence</Text></TouchableOpacity>:null}
     {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
     {notice?<Text style={{color:colors.textMedium,marginVertical:8}}>{notice}</Text>:null}
     {loading?<ActivityIndicator/>:null}

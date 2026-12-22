@@ -15,6 +15,8 @@ import BottomNav from './components/BottomNav';
 import Profile from './screens/Profile';
 import PrivacyPolicy from './screens/PrivacyPolicy';
 import PetGuide from './screens/PetGuide';
+import Places from './screens/Places';
+import Emergency from './screens/Emergency';
 import LegalNotice from './screens/LegalNotice';
 import { colors } from './constants/colors';
 
@@ -26,15 +28,17 @@ function Main({onLogout}) {
   const changeTab=t=>{setAdding(false);setTab(t);};
   if(overlay==='privacy') return <PrivacyPolicy onBack={()=>setOverlay('profile')}/>;
   if(overlay==='legal') return <LegalNotice onBack={()=>setOverlay('profile')}/>;
-  if(overlay==='guide') return <PetGuide onBack={()=>setOverlay(null)}/>;
+  if(overlay==='guide') return <PetGuide onBack={()=>setOverlay(null)} onEmergency={()=>setOverlay('emergency')}/>;
+  if(overlay==='emergency') return <Emergency onBack={()=>setOverlay(null)}/>;
   if(overlay==='profile') return <Profile onBack={()=>setOverlay(null)} onLogout={onLogout} onPrivacy={()=>setOverlay('privacy')} onLegal={()=>setOverlay('legal')}/>;
   return <View style={{flex:1,paddingTop:0}}>
     <AnimalSwitcher onAdd={()=>{setAdding(true);setTab('animal');}}/>
     <View key={String(selectedId)} style={{flex:1}}>
-      {tab==='home' && <Home onProfile={()=>setOverlay('profile')} onGuide={()=>setOverlay('guide')} onHealth={()=>changeTab('health')} onJournal={()=>changeTab('journal')} onAddAnimal={()=>{setAdding(true);setTab('animal');}}/>}
+      {tab==='home' && <Home onProfile={()=>setOverlay('profile')} onGuide={()=>setOverlay('guide')} onEmergency={()=>setOverlay('emergency')} onPlaces={()=>changeTab('places')} onHealth={()=>changeTab('health')} onJournal={()=>changeTab('journal')} onAddAnimal={()=>{setAdding(true);setTab('animal');}}/>}
       {tab==='animal' && <AnimalProfile onJournal={()=>changeTab('journal')} onGuide={()=>setOverlay('guide')} forceCreate={adding} onCreateDone={()=>setAdding(false)}/>}
       {tab==='journal' && <Journal/>}
-      {tab==='health' && <Health/>}
+      {tab==='health' && <Health onEmergency={()=>setOverlay('emergency')}/>}
+      {tab==='places' && <Places/>}
     </View>
     <BottomNav activeTab={tab} onTabChange={changeTab}/>
   </View>;

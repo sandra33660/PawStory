@@ -9,20 +9,24 @@
 - [x] Pause séparée des soins et souvenirs automatiques; espace souvenir/archives volontaire et réversible.
 - [x] Tests de logique et CI bundle Android; tests SQL avec comptes fictifs (voir README).
 - [x] Accès direct au numéro du vétérinaire choisi par l'utilisateur.
+- [x] Recherche de pistes pet-friendly via liens externes volontaires, adresses/favoris privés, catégories et vérification personnelle datée.
+- [x] Repères d’aventure facultatifs, schéma privé et ouverture cartographique individuelle; géolocalisation ponctuelle opt-in, saisie manuelle.
+- [x] Guides chien/chat/lapin/cochon d’Inde/oiseau/autres NAC avec sources vétérinaires, questions de consultation et contacts d’urgence publiés en France.
+- [x] Thèmes de partage, mosaïque JPEG et affiche A4 photo PDF, export manuel.
 
 ## Avant toute publication (priorité)
 - [ ] Tester sur un projet Supabase séparé, deux comptes, vrai Storage et suppression de compte, sans données personnelles.
-- [ ] Tester Android réel (permissions, redémarrage, soins, PDF et archivage), accessibilité, lecteurs d'écran, contrastes et tailles de texte; couverture iOS si prévu.
+- [ ] Tester Android réel (permissions, localisation sur action et refus, redémarrage, soins, fichiers/PDF, cartes et archives), accessibilité, lecteurs d'écran, contrastes et tailles de texte; couverture iOS si prévu.
 - [ ] Déployer les migrations et fonction Edge uniquement après revue/accord distincts, synchroniser la mise à jour de l’application et procédure de retour arrière.
 - [ ] Mettre à jour politique publique, contact, mentions légales, description et visuels store, région et règles de conservation, consentement et export des données.
 - [ ] Prévoir un petit groupe de testeurs consentants, retours d'usage et surveillance des quotas. Pas de nouvelle dépense ou service payant par défaut.
 
 ## Ensuite, selon les retours des utilisateurs
-- [ ] Carte pet-friendly : commencer par des lieux enregistrés personnellement; concevoir l'accès aux sources ouvertes/licences, vérifier les horaires/règles et contrôler les coûts et la confidentialité. Pas de localisation permanente ni carte publique de promenades sans opt-in.
-- [ ] Aventures : enrichir lieux, itinéraires enregistrés volontairement, notes pratiques et partage privé; ne jamais publier adresse ou coordonnées sensibles par défaut.
-- [ ] Vidéos et partage : import volontaire de courtes vidéos, limite de taille/qualité, export via feuille de partage; mesurer mémoire/stockage. Ne pas bâtir un réseau social avant de valider le besoin. Suppression et portabilité indispensables.
-- [ ] Guides espèce et âge : contenu relu et daté, liens vétérinaires fiables, personnalisation par profil sans diagnostic ni prescription. Le guide existant doit être vérifié avant lancement; proposer des questions à poser au vétérinaire plutôt que des traitements.
-- [ ] Urgences : contacts vétérinaires choisis par l'utilisateur, liens officiels vérifiés par pays et territoire, affichage de la date de vérification, fallback d'appel quand disponible. Ne pas inventer numéros, disponibilité ou avis médical.
+- [ ] Carte pet-friendly avancée : le schéma privé et les liens externes sont implémentés. Évaluer seulement si utile un fond cartographique conforme à ses licences, sans API Nominatim publique comme backend ni carte publique de promenades. Les règles restent à confirmer auprès des lieux.
+- [ ] Aventures avancées : les repères privés et lieux facultatifs sont implémentés. Évaluer les itinéraires enregistrés volontairement et un export de parcours distinct, sans suivi ni partage par défaut.
+- [ ] Vidéos : les mosaïques et affiches photo sont prêtes à tester. Pour les vidéos, vérifier d’abord un pipeline d’import/export et compression sur Android réel, quota, lecture et suppression; ne pas afficher de fonctionnalité vidéo non testée. Pas de réseau social obligatoire.
+- [ ] Guides espèce/âge : la refonte sourcée et non prescriptive est implémentée. Faire relire par un vétérinaire local, revalider dates et liens, compléter les espèces selon les besoins réels.
+- [ ] Urgences : premiers contacts officiels France vérifiés et écran accessible. Revalider avant diffusion, étendre aux pays seulement avec sources nationales fiables; aucune disponibilité ni diagnostic automatique.
 - [ ] Fiabilité multi-appareils et sauvegarde des exports : revoir limitations des notifications locales, quotas et préférences. Évaluer une option push côté serveur seulement après besoin confirmé / accord coût, sans données sensibles dans les payloads.
 
 ## Principe produit

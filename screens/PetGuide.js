@@ -1,78 +1,34 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import React,{useState} from 'react';
+import {View,Text,ScrollView,TouchableOpacity,Linking} from 'react-native';
 import globalStyles from '../styles/global';
-import { colors } from '../constants/colors';
-import { guideData } from '../utils/guideData';
+import {colors} from '../constants/colors';
+import {guideData,sourcesCheckedOn} from '../utils/vetGuide.mjs';
 
-export default function PetGuide({ onBack }) {
-  const [selectedSpecies, setSelectedSpecies] = useState(null);
-  const [selectedAge, setSelectedAge] = useState(null);
-
-  const species = Object.keys(guideData);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[globalStyles.header, { backgroundColor: colors.primary }]}>
-        <TouchableOpacity onPress={selectedAge ? () => setSelectedAge(null) : selectedSpecies ? () => setSelectedSpecies(null) : onBack}
-          style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 12, padding: 8, paddingHorizontal: 14, marginBottom: 12 }}>
-          <Text style={{ color: 'white', fontSize: 14 }}>← Retour</Text>
-        </TouchableOpacity>
-        <Text style={{ color: 'white', fontSize: 24, fontWeight: '300' }}>
-          {selectedAge ? selectedAge.age : selectedSpecies ? selectedSpecies : '📚 Guide par espèce'}
-        </Text>
-        {selectedSpecies && !selectedAge && (
-          <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 4 }}>Choisissez une tranche d\'âge</Text>
-        )}
+export default function PetGuide({onBack,onEmergency}){
+ const [species,setSpecies]=useState(null),[stage,setStage]=useState(null),[error,setError]=useState('');
+ const guide=species?guideData[species]:null;
+ const back=()=>{setError('');if(stage)setStage(null);else if(species)setSpecies(null);else onBack();};
+ const button=(label,press)=><TouchableOpacity accessibilityRole="button" onPress={press} style={[globalStyles.card,{padding:18}]}><Text style={{color:'#345B46',fontWeight:'600',fontSize:16}}>{label}</Text></TouchableOpacity>;
+ const open=url=>Linking.openURL(url).catch(()=>setError('Impossible d’ouvrir cette source. Réessayez.'));
+ return <View style={{flex:1,backgroundColor:colors.background}}>
+  <View style={[globalStyles.header,{backgroundColor:'#42634F'}]}>
+    <TouchableOpacity onPress={back} accessibilityRole="button" style={{padding:12,alignSelf:'flex-start'}}><Text style={{color:'white',fontWeight:'600'}}>← Retour</Text></TouchableOpacity>
+    <Text accessibilityRole="header" style={{color:'white',fontSize:24,fontWeight:'600'}}>{stage?stage.age:species||'Guide de vie'}</Text>
+  </View>
+  <ScrollView contentContainerStyle={{padding:20,paddingBottom:36}}>
+    {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
+    <Text style={{color:colors.textDark,lineHeight:22,marginBottom:12}}>Repères de bien-être et questions de consultation, pas de diagnostic ni de traitement. Un changement qui vous inquiète mérite un appel au vétérinaire.</Text>
+    {button('Besoin d’une aide vétérinaire / urgence',onEmergency)}
+    {!guide?<>{Object.entries(guideData).map(([name,value])=><TouchableOpacity key={name} onPress={()=>setSpecies(name)} accessibilityRole="button" style={[globalStyles.card,{padding:16,flexDirection:'row',alignItems:'center',gap:12}]}><Text style={{fontSize:32}}>{value.emoji}</Text><Text style={{fontWeight:'600',fontSize:18,color:colors.textDark}}>{name}</Text></TouchableOpacity>)}</>:<>
+      <Text style={{color:colors.textMedium,lineHeight:22,marginBottom:10}}>{guide.summary}</Text>
+      {!stage?guide.tranches.map(t=><TouchableOpacity key={t.age} onPress={()=>setStage(t)} accessibilityRole="button" style={[globalStyles.card,{padding:18,flexDirection:'row',gap:10}]}><Text style={{fontSize:25}}>{t.emoji}</Text><Text style={{fontSize:16,fontWeight:'600',color:colors.textDark}}>{t.age}</Text></TouchableOpacity>):
+        Object.entries(stage.sections).map(([label,body])=><View key={label} style={[globalStyles.card,{padding:16}]}><Text accessibilityRole="header" style={{fontWeight:'700',color:'#345B46',marginBottom:8}}>{label}</Text><Text style={{color:colors.textDark,lineHeight:22}}>{body}</Text></View>)}
+      <View style={{paddingTop:10}}>
+        <Text accessibilityRole="header" style={{fontWeight:'700',color:colors.textDark}}>Sources vétérinaires</Text>
+        <Text style={{color:colors.textMedium,marginBottom:8}}>Liens vérifiés le {sourcesCheckedOn.split('-').reverse().join('/')}. Certaines sources sont en anglais.</Text>
+        {guide.sources.map(link=><TouchableOpacity key={link.url} accessibilityRole="link" onPress={()=>open(link.url)} style={{paddingVertical:12}}><Text style={{color:'#345B46',textDecorationLine:'underline'}}>{link.label} ↗</Text></TouchableOpacity>)}
       </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        {/* Choix espèce */}
-        {!selectedSpecies && (
-          <>
-            <Text style={[globalStyles.sectionTitle, { marginBottom: 16 }]}>CHOISISSEZ UNE ESPÈCE</Text>
-            {species.map(s => (
-              <TouchableOpacity key={s} onPress={() => setSelectedSpecies(s)}
-                style={[globalStyles.card, { padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
-                <Text style={{ fontSize: 40 }}>{guideData[s].emoji}</Text>
-                <Text style={{ fontSize: 20, color: colors.textDark, fontWeight: '300' }}>{s.split(' ')[1]}</Text>
-                <Text style={{ marginLeft: 'auto', color: colors.textLight }}>→</Text>
-              </TouchableOpacity>
-            ))}
-          </>
-        )}
-
-        {/* Choix tranche d'âge */}
-        {selectedSpecies && !selectedAge && (
-          <>
-            <Text style={[globalStyles.sectionTitle, { marginBottom: 16 }]}>TRANCHE D'ÂGE</Text>
-            {guideData[selectedSpecies].tranches.map((t, i) => (
-              <TouchableOpacity key={i} onPress={() => setSelectedAge(t)}
-                style={[globalStyles.card, { padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
-                <Text style={{ fontSize: 32 }}>{t.emoji}</Text>
-                <Text style={{ fontSize: 16, color: colors.textDark }}>{t.age}</Text>
-                <Text style={{ marginLeft: 'auto', color: colors.textLight }}>→</Text>
-              </TouchableOpacity>
-            ))}
-          </>
-        )}
-
-        {/* Contenu guide */}
-        {selectedAge && (
-          <>
-            {Object.entries(selectedAge.sections).map(([title, text]) => (
-              <View key={title} style={[globalStyles.card, { padding: 16, marginBottom: 12 }]}>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary, marginBottom: 8 }}>{title}</Text>
-                <Text style={{ fontSize: 13, color: colors.textMedium, lineHeight: 22 }}>{text}</Text>
-              </View>
-            ))}
-            <View style={{ backgroundColor: colors.primaryLight, borderRadius: 16, padding: 16, marginTop: 8 }}>
-              <Text style={{ fontSize: 12, color: colors.textMedium, textAlign: 'center', lineHeight: 18 }}>
-                ⚠️ Ces informations sont données à titre indicatif. Consultez toujours votre vétérinaire pour un suivi personnalisé.
-              </Text>
-            </View>
-          </>
-        )}
-      </ScrollView>
-    </View>
-  );
+    </>}
+  </ScrollView>
+ </View>;
 }

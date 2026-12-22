@@ -8,7 +8,7 @@ import { formatDateFR,toSupabaseDate } from '../utils/dateUtils';
 import globalStyles from '../styles/global';
 import {colors} from '../constants/colors';
 
-export default function Home({onProfile,onGuide,onHealth,onJournal,onAddAnimal}) {
+export default function Home({onProfile,onGuide,onEmergency,onPlaces,onHealth,onJournal,onAddAnimal}) {
   const {animal,animals,userId,select,loading:animalLoading}=useAnimals();
   const careAnimals=animals.filter(canScheduleCare);
   const activeMemory=allowSurpriseMemory(animal);
@@ -50,12 +50,14 @@ export default function Home({onProfile,onGuide,onHealth,onJournal,onAddAnimal})
     <View style={globalStyles.header}>
       <Text style={globalStyles.headerSub}>Bonjour 👋</Text>
       <Text style={globalStyles.headerTitle}>{animal?.archived_at?'Espace personnel':animal?'Comment va '+animal.name+' ?':'Bienvenue sur PawStory'}</Text>
-      <View style={{flexDirection:'row',gap:10,marginTop:10}}>
-        <TouchableOpacity onPress={onGuide}><Text style={{color:'white'}}>📚 Guide</Text></TouchableOpacity>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:10}}>
+        <TouchableOpacity onPress={onGuide} accessibilityRole="button"><Text style={{color:'white'}}>📚 Guide</Text></TouchableOpacity>
+        <TouchableOpacity onPress={onEmergency} accessibilityRole="button"><Text style={{color:'white'}}>Urgences</Text></TouchableOpacity>
         <TouchableOpacity onPress={onProfile}><Text style={{color:'white'}}>👤 Profil</Text></TouchableOpacity>
       </View>
     </View>
     <View style={{padding:20}}>
+      {action("🧭 Découvrir des lieux et mes sorties",onPlaces)}
       {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
       {loading||animalLoading?<ActivityIndicator/>:null}
       {!animal? <View style={[globalStyles.card,{padding:16}]}><Text>{animals.length?'Vos archives restent disponibles depuis le sélecteur.':'Ajoutez votre premier compagnon.'}</Text>{action('+ Ajouter un animal',onAddAnimal)}</View>:<>
