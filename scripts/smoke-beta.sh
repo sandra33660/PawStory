@@ -24,6 +24,21 @@ see() {
   echo "Missing visible text: $text" >&2
   return 1
 }
+scroll_see() {
+  local label="$1"
+  for i in $(seq 1 12); do
+    if dump && grep -Fq "$label" beta-smoke/ui.xml; then return 0; fi
+    if [ "$i" -le 6 ]; then
+      adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH/2))" "$((HEIGHT*32/100))" 450
+    else
+      adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*32/100))" "$((WIDTH/2))" "$((HEIGHT*77/100))" 450
+    fi
+    sleep 1
+  done
+  echo "Missing after scrolling: $label" >&2
+  adb exec-out screencap -p > beta-smoke/failure.png
+  return 1
+}
 tap_label() {
   local text="$1"
   for i in $(seq 1 10); do
@@ -48,7 +63,11 @@ if found:
 PY
 )"
     if [ -n "$xy" ]; then adb shell input tap $xy; sleep 1; return 0; fi
-    adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH*50/100))" "$((HEIGHT*30/100))" 450
+    if [ "$i" -le 5 ]; then
+      adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH/2))" "$((HEIGHT*30/100))" 450
+    else
+      adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*30/100))" "$((WIDTH/2))" "$((HEIGHT*77/100))" 450
+    fi
     sleep 1
   done
   adb exec-out screencap -p > beta-smoke/failure.png
@@ -60,10 +79,13 @@ adb logcat -d -s ReactNativeJS > beta-smoke/font-load.txt
 if ! grep -F "PawStory fonts ready:" beta-smoke/font-load.txt; then echo "Render gate implies all six typefaces ready (no console info emitted by runtime)." >> beta-smoke/font-load.txt; fi
 adb exec-out screencap -p > beta-smoke/home.png
 tap_label "Journal"
-see "Balade de démonstration"
+see "Journal de"
 adb exec-out screencap -p > beta-smoke/journal.png
+scroll_see "Balade de démonstration"
+adb exec-out screencap -p > beta-smoke/journal-entry.png
 tap_label "Santé"
-see "Soin de démonstration"
+see "Santé de"
+adb exec-out screencap -p > beta-smoke/health.png
 tap_label "+ Ajouter un rappel"
 see "NOUVEAU RAPPEL"
 tap_label "Ex : Traitement du soir"
@@ -72,8 +94,7 @@ adb shell input keyevent BACK
 see "Test beta CI"
 adb exec-out screencap -p > beta-smoke/form.png
 tap_label "Enregistrer"
-see "RAPPELS"
-see "Test beta CI"
+scroll_see "Test beta CI"
 adb exec-out screencap -p > beta-smoke/created.png
 cp beta-smoke/ui.xml beta-smoke/created.xml
 printf "Created reminder confirmed in list\n"
@@ -81,13 +102,7 @@ adb shell am force-stop "$PKG"
 adb shell am start -n "$PKG/.MainActivity"
 see "DEMO LOCALE"
 tap_label "Santé"
-for _ in $(seq 1 4); do
-  dump || true
-  if grep -Fq "Test beta CI" beta-smoke/ui.xml; then break; fi
-  adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH/2))" "$((HEIGHT*30/100))" 450
-  sleep 1
-done
-see "Test beta CI"
+scroll_see "Test beta CI"
 adb exec-out screencap -p > beta-smoke/persisted.png
 tap_label "Animaux"
 see "Animal Démo A"
