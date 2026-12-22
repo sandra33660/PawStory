@@ -70,12 +70,21 @@ adb shell input keyevent BACK
 see "Test beta CI"
 adb exec-out screencap -p > beta-smoke/form.png
 tap_label "Enregistrer"
-see "+ Ajouter un rappel"
+see "RAPPELS"
 see "Test beta CI"
+adb exec-out screencap -p > beta-smoke/created.png
+cp beta-smoke/ui.xml beta-smoke/created.xml
+printf "Created reminder confirmed in list\n"
 adb shell am force-stop "$PKG"
 adb shell am start -n "$PKG/.MainActivity"
 see "DEMO LOCALE"
 tap_label "Santé"
+for _ in $(seq 1 4); do
+  dump || true
+  if grep -Fq "Test beta CI" beta-smoke/ui.xml; then break; fi
+  adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH/2))" "$((HEIGHT*30/100))" 450
+  sleep 1
+done
 see "Test beta CI"
 adb exec-out screencap -p > beta-smoke/persisted.png
 echo 'APK installed, booted offline, demo journal opened, reminder created and persisted after process restart.' | tee beta-smoke/result.txt
