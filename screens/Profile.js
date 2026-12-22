@@ -10,10 +10,10 @@ export default function Profile({onBack,onLogout,onPrivacy}){
      setBusy(true);setError('');try{const result=await resetDemo();if(result.error)throw result.error;onLogout();}catch(e){setError(e.message||'Réinitialisation non confirmée.');}finally{setBusy(false);}
    }}
  ]);
- const button=(label,fn)=> <TouchableOpacity onPress={fn} disabled={busy} accessibilityRole="button" style={[globalStyles.btn,{backgroundColor:'#345B46',marginTop:12}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
+ const button=(label,fn)=> <TouchableOpacity onPress={fn} disabled={busy} accessibilityRole="button" style={[globalStyles.btn,{backgroundColor:'#344A37',marginTop:12}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
  return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:24}}>
   <TouchableOpacity onPress={onBack} accessibilityRole="button" style={{padding:12}}><Text>← Retour</Text></TouchableOpacity>
-  <Text accessibilityRole="header" style={{fontWeight:'700',fontSize:24,color:colors.textDark}}>Votre espace de démonstration</Text>
+  <Text accessibilityRole="header" style={globalStyles.screenTitle}>Votre espace de démonstration</Text>
   <Text style={{lineHeight:24,color:colors.textDark,marginTop:14}}>Aucun compte réel, mot de passe ou serveur n’est utilisé. Les données de cette bêta restent sur cet appareil, sauf si vous choisissez un partage ou une carte externe.</Text>
   <Text style={{lineHeight:24,color:colors.textDark,marginTop:14}}>Testez librement avec des exemples fictifs : animaux, journal, soins, lieux et fichiers. Les notifications ne sont pas programmées dans cette démonstration.</Text>
   {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}

@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import {View,Text,ScrollView,TextInput,TouchableOpacity,Image,ActivityIndicator,Platform,Alert,Linking} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -94,17 +95,17 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
       {Platform.OS==='web'?<TextInput style={globalStyles.input} value={form.birthdate||''} placeholder="AAAA-MM-JJ" onChangeText={birthdate=>setForm(f=>({...f,birthdate}))}/>:<>
        <TouchableOpacity style={globalStyles.input} onPress={()=>setPicker(true)}><Text>{form.birthdate?formatDateFR(form.birthdate):'Choisir la date'}</Text></TouchableOpacity>
        {picker?<DateTimePicker value={localDate(form.birthdate)} mode="date" maximumDate={new Date()} onChange={(event,date)=>{setPicker(false);if(date&&event.type!=='dismissed')setForm(f=>({...f,birthdate:toSupabaseDate(date)}));}}/>:null}</>}
-      {button('💾 Enregistrer',save)}<TouchableOpacity onPress={cancel} style={{padding:16}}><Text>Annuler</Text></TouchableOpacity>
+      {button('Enregistrer',save)}<TouchableOpacity onPress={cancel} style={{padding:16}}><Text>Annuler</Text></TouchableOpacity>
     </>:!animal?<><Text style={globalStyles.title}>Aucun compagnon</Text>{button('+ Ajouter un animal',startAdd)}</>:<>
       <TouchableOpacity onPress={changePhoto} style={{alignSelf:'center'}} disabled={busy}>
-        {animal.photo_display?<Image source={{uri:animal.photo_display}} style={{width:110,height:110,borderRadius:24}}/>:<Text style={{fontSize:64}}>🐾</Text>}
+        {animal.photo_display?<Image source={{uri:animal.photo_display}} style={{width:110,height:110,borderRadius:55}}/>:<View style={[globalStyles.emblem,{width:110,height:110,borderRadius:55,marginBottom:8}]}><LineIcon name="paw" size={42}/></View>}
         <Text style={{color:colors.primary,textAlign:'center'}}>Modifier la photo</Text>
       </TouchableOpacity>
       <Text style={[globalStyles.title,{textAlign:'center',marginTop:8}]}>{animal.name}</Text><Text style={{textAlign:'center',marginBottom:16}}>{animal.species}{animal.archived_at?' · Profil archivé':(' · '+currentAge(animal.birthdate))}</Text>
       {fields.filter(([,k])=>animal[k]!=null&&animal[k]!=='').map(([label,key])=><View key={key} style={globalStyles.infoCard}><View><Text style={globalStyles.infoLabel}>{label}</Text><Text style={globalStyles.infoValue}>{animal[key]}{key==='weight'?' kg':''}</Text></View></View>)}
       {animal.birthdate?<View style={globalStyles.infoCard}><Text>Date de naissance : {formatDateFR(animal.birthdate)}</Text></View>:null}
-      {button('📖 Voir le journal et l’album',onJournal)}
-      {animal.vet_phone&&!animal.archived_at?button('📞 Ouvrir le numéro du vétérinaire',vetCall):null}
+      {button('Voir le journal et l’album',onJournal)}
+      {animal.vet_phone&&!animal.archived_at?button('Ouvrir le numéro du vétérinaire',vetCall):null}
       <View style={[globalStyles.card,{padding:16,marginTop:16}]}>
         <Text style={{fontWeight:'600',color:colors.textDark,marginBottom:8}}>Préférences de ce compagnon</Text>
         {animal.archived_at?<><Text style={{color:colors.textMedium,lineHeight:20}}>Ce profil est privé et en archive. Aucun rappel de soins, ni souvenir automatique. Le journal reste accessible quand vous le souhaitez.</Text>
@@ -116,7 +117,7 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
         </>}
       </View>
       {button('Modifier la fiche',()=>{setForm({...empty(),...animal,weight:animal.weight?.toString()||''});setCreating(false);})}
-      {button('+ Ajouter un autre animal',startAdd)}{button('📚 Guide de soins',onGuide)}
+      {button('+ Ajouter un autre animal',startAdd)}{button('Guide de soins',onGuide)}
     </>}
   </ScrollView>;
 }

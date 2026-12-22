@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "PawStory Bêta",
-    "slug": "pawstory-beta-local",
+    "name": "PawStory Carnet",
+    "slug": "pawstory-carnet-local",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#F8F5EC"
     },
     "ios": {
       "supportsTablet": true
@@ -18,13 +18,13 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#F8F5EC"
       },
       "edgeToEdgeEnabled": false,
       "permissions": [
         "android.permission.VIBRATE"
       ],
-      "package": "com.sandra33.pawstory.beta",
+      "package": "com.sandra33.pawstory.beta.carnet",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
@@ -38,7 +38,7 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "description": "Bêta locale avec données fictives, sans compte ni synchronisation.",
+    "description": "Comparaison Carnet élégant, démonstration locale indépendante sans compte ni synchronisation.",
     "plugins": [
       "expo-font",
       "@react-native-community/datetimepicker",
