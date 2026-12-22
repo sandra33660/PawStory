@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
-import {View,Text,ScrollView,TextInput,TouchableOpacity,Image,ActivityIndicator,Alert,Platform,Share} from 'react-native';
+import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, Alert, Platform, Share } from 'react-native';
+import { Text, TextInput } from '../components/Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
@@ -155,7 +156,7 @@ export default function Journal(){
     </View>:button('+ Nouveau souvenir',()=>setForm(blank()))}
     <View style={{flexDirection:'row',gap:12,marginTop:20}}>
       <TouchableOpacity onPress={()=>setAlbum(false)}><Text style={{fontWeight:album?'400':'bold'}}>Tous</Text></TouchableOpacity>
-      <TouchableOpacity onPress={()=>setAlbum(true)}><Text style={{fontWeight:album?'bold':'400'}}>📷 Album</Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>setAlbum(true)}><Text style={{fontWeight:album?'bold':'400'}}>Album</Text></TouchableOpacity>
     </View>
     <TextInput style={[globalStyles.input,{marginTop:10}]} value={filter} onChangeText={setFilter} placeholder="Rechercher un souvenir"/>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:8}}>{['Tous',...timelineKinds].map(kind=><TouchableOpacity key={kind} accessibilityRole="button" accessibilityState={{selected:kindFilter===kind}} onPress={()=>setKindFilter(kind)} style={{padding:10,marginRight:6,borderRadius:12,backgroundColor:kindFilter===kind?colors.primary:colors.card}}><Text style={{color:kindFilter===kind?'white':colors.textDark}}>{kind}</Text></TouchableOpacity>)}</ScrollView>

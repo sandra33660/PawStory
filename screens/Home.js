@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
-import { View,Text,ScrollView,TouchableOpacity,ActivityIndicator,Image,Share } from 'react-native';
+import { View, ScrollView, TouchableOpacity, ActivityIndicator, Image, Share } from 'react-native';
+import { Text } from '../components/Typography';
 import { supabase } from '../lib/supabase';
 import { useAnimals } from '../lib/AnimalContext';
 import { canScheduleCare,allowSurpriseMemory } from '../utils/lifeModel.mjs';

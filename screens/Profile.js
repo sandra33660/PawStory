@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {View,Text,ScrollView,TouchableOpacity,ActivityIndicator,Alert} from 'react-native';
+import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { Text } from '../components/Typography';
 import {resetDemo} from '../lib/demoClient';
 import globalStyles from '../styles/global';
 import {colors} from '../constants/colors';

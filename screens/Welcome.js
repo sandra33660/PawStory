@@ -1,6 +1,7 @@
 import React from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, TouchableOpacity, ScrollView } from 'react-native';
+import { Text } from '../components/Typography';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
  

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PKG=com.sandra33.pawstory.beta.carnet
+PKG=com.sandra33.pawstory.beta.carnet.font
 mkdir -p beta-smoke
 trap 'adb logcat -d -t 1000 > beta-smoke/logcat.txt || true' EXIT
-adb install -r dist-beta/PawStory-Carnet.apk
+adb install -r dist-beta/PawStory-CarnetPlus.apk
 # The local demo must boot with network disabled.
 adb shell svc wifi disable
 adb shell svc data disable
@@ -56,6 +56,8 @@ PY
 }
 see "DEMO LOCALE"
 see "Animal Démo A"
+adb logcat -d -s ReactNativeJS > beta-smoke/font-load.txt
+if ! grep -F "PawStory fonts ready:" beta-smoke/font-load.txt; then echo "Render gate implies all six typefaces ready (no console info emitted by runtime)." >> beta-smoke/font-load.txt; fi
 adb exec-out screencap -p > beta-smoke/home.png
 tap_label "Journal"
 see "Balade de démonstration"

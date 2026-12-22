@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, ScrollView, TouchableOpacity } from 'react-native';
+import { Text } from '../components/Typography';
+import {fontNotices} from '../constants/fontNotices';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
 
@@ -27,6 +29,7 @@ export default function LegalNotice({ onBack }) {
             <Text style={{ fontSize: 13, color: colors.textMedium, lineHeight: 20 }}>{text}</Text>
           </View>
         ))}
+        {fontNotices.map(n=><View key={n.title} style={{marginBottom:20}}><Text style={globalStyles.cardTitle}>{n.title}</Text><Text selectable style={{fontSize:13,color:colors.textMedium,lineHeight:20}}>{n.text}</Text></View>)}
       </ScrollView>
     </View>
   );

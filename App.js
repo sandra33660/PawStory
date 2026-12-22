@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, Platform, StatusBar, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Platform, StatusBar, ScrollView, TouchableOpacity } from 'react-native';
+import { Text } from './components/Typography';
+import FontGate from './components/FontGate';
+import { fontNotices } from './constants/fontNotices';
 import { AnimalProvider, AnimalSwitcher, useAnimals } from './lib/AnimalContext';
 import Home from './screens/Home';
 import Journal from './screens/Journal';
@@ -44,16 +47,19 @@ function DemoInfo({onBack}){
   <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>N'utilisez pas de vraies ordonnances, photos sensibles ou données personnelles pendant les essais. Les rappels visibles restent des exemples : les notifications programmées sont désactivées dans cette édition.</Text>
   <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>Le partage de fichiers et l'ouverture volontaire d'une carte ou d'une source vétérinaire utilisent les applications choisies sur votre téléphone; ils peuvent nécessiter Internet. Ils ne sont jamais déclenchés automatiquement.</Text>
   <Text style={{color:colors.textDark,lineHeight:24,marginTop:16}}>Réinitialiser la démo efface les exemples que vous avez ajoutés et recrée les données fictives de départ. Désinstaller cette édition supprime son espace local. Elle est distincte de l'application principale.</Text>
+  {fontNotices.map(n=><View key={n.title} style={{marginTop:20}}><Text style={globalStyles.cardTitle}>{n.title}</Text><Text selectable style={{fontSize:13,color:colors.textMedium,lineHeight:20}}>{n.text}</Text></View>)}
  </ScrollView>;
 }
-export default function App() {
+function PawStoryApp() {
   const [generation,setGeneration]=useState(0);
   return <View style={{flex:1,backgroundColor:colors.background,paddingTop:Platform.OS==='android'?(StatusBar.currentHeight||0):0}}>
     <StatusBar barStyle="dark-content" backgroundColor={colors.background}/>
     <View style={{backgroundColor:'#344A37',paddingHorizontal:12,paddingVertical:8}}>
-      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Carnet</Text>
+      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Carnet+</Text>
       <Text style={{color:'#FFFFFF',fontSize:11}}>Pas de compte ni de synchronisation. Données fictives uniquement.</Text>
     </View>
     <AnimalProvider key={String(generation)} userId={DEMO_USER.id}><Main onLogout={()=>setGeneration(n=>n+1)}/></AnimalProvider>
   </View>;
 }
+
+export default function App(){return <FontGate><PawStoryApp/></FontGate>;}

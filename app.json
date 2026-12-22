@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "PawStory Carnet",
-    "slug": "pawstory-carnet-local",
+    "name": "PawStory Carnet+",
+    "slug": "pawstory-carnet-font-local",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -24,7 +24,7 @@
       "permissions": [
         "android.permission.VIBRATE"
       ],
-      "package": "com.sandra33.pawstory.beta.carnet",
+      "package": "com.sandra33.pawstory.beta.carnet.font",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
@@ -40,7 +40,19 @@
     },
     "description": "Comparaison Carnet élégant, démonstration locale indépendante sans compte ni synchronisation.",
     "plugins": [
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Inter-Regular.ttf",
+            "./assets/fonts/Inter-Medium.ttf",
+            "./assets/fonts/Inter-SemiBold.ttf",
+            "./assets/fonts/Inter-Bold.ttf",
+            "./assets/fonts/Lora-Regular.ttf",
+            "./assets/fonts/Lora-SemiBold.ttf"
+          ]
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-location",
