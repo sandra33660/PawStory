@@ -4,7 +4,7 @@ import { Text, TextInput } from '../components/Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {supabase} from '../lib/supabase';
 import {useAnimals} from '../lib/AnimalContext';
-import {placeCategories,acceptanceOptions,verificationMethods,placePayload,searchMapUrl,osmPlaceUrl,projectPins} from '../utils/placesModel.mjs';
+import {placeCategories,acceptanceOptions,verificationMethods,placePayload,searchMapUrl,mapSearchTerms,osmPlaceUrl,projectPins} from '../utils/placesModel.mjs';
 import {captureApproximatePoint} from '../utils/gps';
 import {formatDateFR,toSupabaseDate,localDate} from '../utils/dateUtils';
 import CoordinateField from '../components/CoordinateField';
@@ -47,7 +47,7 @@ export default function Places(){
  },[tab,userId,animal?.id]);
  async function action(fn){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message||'Action impossible.');}finally{setBusy(false);}}
  const openUrl=async url=>{await Linking.openURL(url);};
- const search=provider=>action(()=>openUrl(searchMapUrl(provider,category,locality)));
+ const search=provider=>action(()=>openUrl(provider==='osm'&&discoveryPoint?osmPlaceUrl(discoveryPoint):searchMapUrl(provider,category,locality)));
  const gps=()=>action(async()=>{const p=await captureApproximatePoint();setDiscoveryPoint(p);setLocality(p.latitude+', '+p.longitude);});
  const openPin=row=>action(()=>openUrl(osmPlaceUrl(row)));
  const add=()=>{setTab('saved');setForm(discoveryPoint?{...blank(category,''),...discoveryPoint}:blank(category,locality));};
@@ -76,13 +76,14 @@ export default function Places(){
     <Text style={{color:colors.textDark,lineHeight:20,marginBottom:8}}>{selectedCategory?.hint}</Text>
     <TextInput value={locality} onChangeText={value=>{setLocality(value);setDiscoveryPoint(null);}} maxLength={160} placeholder="Ville, zone ou lieu" accessibilityLabel="Ville, zone ou lieu de recherche" style={globalStyles.input}/>
     {chip('Utiliser ma position actuelle (approximative)',gps)}
-    <Text style={{color:colors.textMedium,lineHeight:20,marginTop:8}}>La recherche se fait dans l’application cartographique de votre choix. Au clic, cette ville ou ces coordonnées sont transmises à ce service. Aucun résultat n’est importé automatiquement.</Text>
+    <Text style={{color:colors.textMedium,lineHeight:20,marginTop:8}}>La recherche se fait dans l’application cartographique de votre choix. Au clic, cette ville ou ces coordonnées sont transmises à ce service. Aucun résultat n’est importé automatiquement. Google Maps utilise la catégorie ; OpenStreetMap ouvre seulement la localité ou le repère, sans filtre d’accueil des animaux.</Text>
+    {locality.trim()?<Text style={{color:colors.textMedium,lineHeight:20,marginTop:8}} accessibilityLabel={'Recherche Google Maps : '+mapSearchTerms(category,locality)}>Recherche Google Maps : {mapSearchTerms(category,locality)}</Text>:null}
     {button('Chercher des pistes dans Google Maps',()=>search('google'))}
-    {button('Ouvrir cette localité dans OpenStreetMap',()=>search('osm'))}
+    {button('Ouvrir la localité sur OpenStreetMap (sans filtre)',()=>search('osm'))}
     {button('Noter moi-même un lieu à vérifier',add)}
   </>:null}
   {tab==='saved'?<>
-    <Text style={{color:colors.textMedium,lineHeight:20}}>Vos adresses privées et favoris. Une vérification indique uniquement votre constat à une date donnée; contactez le lieu avant de vous y rendre. Ouvrir la carte transmet au fournisseur le repère ou le nom et la localité, jamais vos notes.</Text>
+    <Text style={{color:colors.textMedium,lineHeight:20}}>Vos adresses privées et favoris. Vous pouvez reclasser un ancien hôtel en pension depuis Modifier. Une vérification indique uniquement votre constat à une date donnée; contactez le lieu avant de vous y rendre. Ouvrir la carte transmet au fournisseur le repère ou le nom et la localité, jamais vos notes.</Text>
     {form?<View style={[globalStyles.card,{padding:14,marginTop:12}]}>
       <Text accessibilityRole="header" style={globalStyles.sectionTitle}>{form.id?'MODIFIER LE LIEU':'NOUVEAU LIEU'}</Text>
       <TextInput style={globalStyles.input} value={form.name} onChangeText={name=>setForm(f=>({...f,name}))} placeholder="Nom du lieu" accessibilityLabel="Nom du lieu" maxLength={120}/>

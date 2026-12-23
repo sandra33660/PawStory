@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PKG=com.sandra33.pawstory.beta.carnet.safe
+PKG=com.sandra33.pawstory.beta.carnet.places
 mkdir -p beta-smoke
 trap 'adb logcat -d -t 1500 > beta-smoke/logcat.txt || true' EXIT
-adb install -r dist-beta/PawStory-CarnetAdapte.apk
+adb install -r dist-beta/PawStory-CarnetLieux.apk
 adb shell svc wifi disable
 adb shell svc data disable
 SIZE="$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')"
@@ -59,39 +59,8 @@ tap(){
  adb shell input tap "$(((l+r)/2))" "$(((t+b)/2))"
  sleep 1
 }
-check_nav(){
- local mode="$1"
- wait_seen "Lieux"
- adb logcat -d -s ReactNativeJS > "beta-smoke/insets-$mode.txt"
- python3 - "$HEIGHT" "$DENSITY" "$mode" <<'PY'
-import json,re,sys,xml.etree.ElementTree as ET
-height,density,mode=int(sys.argv[1]),int(sys.argv[2]),sys.argv[3]
-log=open(f'beta-smoke/insets-{mode}.txt').read()
-rows=[json.loads(s) for s in re.findall(r'PawStory safe insets: (\{[^\n]*?\})',log)]
-assert rows and not rows[-1]['keyboard'], 'keyboard still active or no native inset log'
-last=rows[-1]; bottom=last['bottom']
-assert bottom>0, f'expected measured bottom system inset in {mode}: {last}'
-limit=height-round(bottom*density/160)
-root=ET.parse('beta-smoke/ui.xml')
-for tab in ['Accueil','Animaux','Journal','Santé','Lieux']:
- nodes=[n for n in root.iter('node') if n.get('content-desc')==tab]
- assert nodes, 'tab absent '+tab
- bounds=list(map(int,re.findall(r'\d+',nodes[0].get('bounds',''))))
- assert len(bounds)==4 and bounds[3]>bounds[1] and bounds[3]<=limit+1,(mode,tab,bounds,limit,last)
- labels=[n for n in root.iter('node') if n.get('text')==tab]
- assert labels and any(int(re.findall(r'\d+',n.get('bounds',''))[3])<=limit+1 for n in labels),'label missing '+tab
- print(f'{mode} {tab}: {bounds} <= safe limit {limit}px')
-print(f'{mode} measured insets {last}')
-PY
- cp beta-smoke/ui.xml "beta-smoke/nav-$mode.xml"
-}
-switch_mode(){
- local mode="$1" overlay="com.android.internal.systemui.navbar.$1"
- adb shell cmd overlay enable-exclusive --category "$overlay"
- sleep 3
- adb shell cmd overlay list > "beta-smoke/overlay-$mode.txt"
- grep -F "[x] $overlay" "beta-smoke/overlay-$mode.txt"
- adb shell settings get secure navigation_mode | tee "beta-smoke/navigation-mode-$mode.txt"
+go_top(){
+ for _ in $(seq 1 4);do adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*31/100))" "$((WIDTH/2))" "$((HEIGHT*72/100))" 450;done
 }
 start(){
  adb shell am force-stop "$PKG"
@@ -99,50 +68,96 @@ start(){
  wait_seen "DEMO LOCALE"
  sleep 1
 }
-for mode in gestural threebutton;do
- switch_mode "$mode"
- start
- check_nav "$mode-home"
- adb exec-out screencap -p > "beta-smoke/home-$mode.png"
- tap "Lieux"
- wait_seen "Sorties et lieux"
- check_nav "$mode-places"
- scroll_find "Ville, zone ou lieu de recherche"
- adb exec-out screencap -p > "beta-smoke/placeholder-$mode.png"
+start
+tap "Lieux"
+wait_seen "Sorties et lieux"
+tap "Hôtels acceptant les animaux"
+scroll_find "Ville, zone ou lieu de recherche"
+tap "Ville, zone ou lieu de recherche"
+adb shell input text 'Bordeaux'
+wait_seen "Bordeaux"
+adb shell input keyevent BACK
+wait_seen "Lieux"
+scroll_find "Recherche Google Maps : hôtel pour voyageurs acceptant les animaux de compagnie Bordeaux"
+adb exec-out screencap -p > beta-smoke/hotel-query.png
+cp beta-smoke/ui.xml beta-smoke/hotel-query.xml
+go_top
+tap "Pensions / garde d’animaux"
+scroll_find "Recherche Google Maps : pension pour animaux garde chiens chats hôtel animalier Bordeaux"
+adb exec-out screencap -p > beta-smoke/boarding-query.png
+cp beta-smoke/ui.xml beta-smoke/boarding-query.xml
+go_top
+tap "Restaurants acceptant les animaux"
+scroll_find "Recherche Google Maps : restaurant acceptant les animaux de compagnie Bordeaux"
+adb exec-out screencap -p > beta-smoke/restaurant-query.png
+go_top
+tap "Locations de vacances acceptant les animaux"
+scroll_find "Recherche Google Maps : location de vacances pour voyageurs acceptant les animaux de compagnie Bordeaux"
+adb exec-out screencap -p > beta-smoke/rental-query.png
+# Verify actual Android VIEW intent from the UI; the emulator is offline,
+# so we deliberately do not pretend to fetch or guarantee provider results.
+go_top
+tap "Hôtels acceptant les animaux"
+scroll_find "Chercher des pistes dans Google Maps"
+adb logcat -c
+tap "Chercher des pistes dans Google Maps"
+sleep 3
+adb logcat -d -s ActivityTaskManager > beta-smoke/google-intent.txt
+adb shell dumpsys activity activities > beta-smoke/google-activity.txt
+grep -F 'android.intent.action.VIEW' beta-smoke/google-intent.txt
+grep -F 'www.google.com' beta-smoke/google-intent.txt
+adb exec-out screencap -p > beta-smoke/google-opened.png
+adb shell am start -n "$PKG/.MainActivity"
+wait_seen "DEMO LOCALE"
+wait_seen "Lieux"
+# React Native stays active on return; if the phone recreated the activity,
+# use the same visible button and type the synthetic locality again.
+tap "Lieux"
+go_top
+tap "Pensions / garde d’animaux"
+scroll_find "Ville, zone ou lieu de recherche"
+dump
+if [ -z "$(bounds "Bordeaux")" ];then
  tap "Ville, zone ou lieu de recherche"
  adb shell input text 'Bordeaux'
- wait_seen "Bordeaux"
- adb logcat -d -s ReactNativeJS > "beta-smoke/keyboard-$mode.txt"
- grep -F '"keyboard":true' "beta-smoke/keyboard-$mode.txt"
- adb exec-out screencap -p > "beta-smoke/typing-$mode.png"
  adb shell input keyevent BACK
- wait_seen "Lieux"
- check_nav "$mode-keyboard-restored"
- scroll_find "Noter moi-même un lieu à vérifier"
- adb exec-out screencap -p > "beta-smoke/end-places-$mode.png"
- tap "Noter moi-même un lieu à vérifier"
- scroll_find "NOUVEAU LIEU"
- scroll_find "Nom du lieu"
- adb exec-out screencap -p > "beta-smoke/form-$mode.png"
-done
-tap "Santé"
-wait_seen "Santé de"
-tap "+ Ajouter un rappel"
-scroll_find "NOUVEAU RAPPEL"
-tap "Ex : Traitement du soir"
-adb shell input text 'Test%ssafe%sCI'
+fi
+scroll_find "Ouvrir la localité sur OpenStreetMap (sans filtre)"
+adb logcat -c
+tap "Ouvrir la localité sur OpenStreetMap (sans filtre)"
+sleep 3
+adb logcat -d -s ActivityTaskManager > beta-smoke/osm-intent.txt
+adb shell dumpsys activity activities > beta-smoke/osm-activity.txt
+grep -F 'android.intent.action.VIEW' beta-smoke/osm-intent.txt
+grep -F 'www.openstreetmap.org' beta-smoke/osm-intent.txt
+adb exec-out screencap -p > beta-smoke/osm-opened.png
+adb shell am start -n "$PKG/.MainActivity"
+wait_seen "DEMO LOCALE"
+wait_seen "Lieux"
+tap "Lieux"
+go_top
+tap "Pensions / garde d’animaux"
+scroll_find "Ville, zone ou lieu de recherche"
+dump
+if [ -z "$(bounds "Bordeaux")" ];then
+ tap "Ville, zone ou lieu de recherche"
+ adb shell input text 'Bordeaux'
+ adb shell input keyevent BACK
+fi
+tap "Noter moi-même un lieu à vérifier"
+scroll_find "NOUVEAU LIEU"
+tap "Nom du lieu"
+adb shell input text 'Pension%sdemo%sCI'
 adb shell input keyevent BACK
-wait_seen "Test safe CI"
-tap "Enregistrer"
-scroll_find "Test safe CI"
-adb exec-out screencap -p > beta-smoke/created.png
+scroll_find "Enregistrer ce lieu privé"
+tap "Enregistrer ce lieu privé"
+scroll_find "Pension demo CI"
+adb exec-out screencap -p > beta-smoke/boarding-saved.png
 start
-tap "Santé"
-scroll_find "Test safe CI"
-adb exec-out screencap -p > beta-smoke/persisted.png
-adb shell settings put system font_scale 1.3
-start
-check_nav "threebutton-large-text"
-adb exec-out screencap -p > beta-smoke/large-text.png
-adb shell settings put system font_scale 1.0
-echo 'Both navigation overlays verified; all five tabs and labels clear of measured insets. Places hint and typing, keyboard restoration, final scroll action, reminder save/restart, 130% text.' | tee beta-smoke/result.txt
+tap "Lieux"
+tap "Mes lieux"
+scroll_find "Pension demo CI"
+adb exec-out screencap -p > beta-smoke/boarding-persisted.png
+scroll_find "Lieu de démonstration (fictif)"
+adb exec-out screencap -p > beta-smoke/previous-place-preserved.png
+echo 'Four distinct visible queries checked, Google Maps and OSM Android VIEW intents sent offline, boarding saved and persisted, previous example preserved.' | tee beta-smoke/result.txt

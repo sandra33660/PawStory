@@ -9,7 +9,7 @@
 - [x] Pause séparée des soins et souvenirs automatiques; espace souvenir/archives volontaire et réversible.
 - [x] Tests de logique et CI bundle Android; tests SQL avec comptes fictifs (voir README).
 - [x] Accès direct au numéro du vétérinaire choisi par l'utilisateur.
-- [x] Recherche de pistes pet-friendly via liens externes volontaires, adresses/favoris privés, catégories et vérification personnelle datée.
+- [x] Recherche de pistes pet-friendly via liens externes volontaires, adresses/favoris privés, catégories et vérification personnelle datée. Hôtels accueillant les voyageurs avec animaux séparés des pensions/garde ; locations de vacances et restaurants ont une recherche explicite, sans garantie d’accueil.
 - [x] Repères d’aventure facultatifs, schéma privé et ouverture cartographique individuelle; géolocalisation ponctuelle opt-in, saisie manuelle.
 - [x] Guides chien/chat/lapin/cochon d’Inde/oiseau/autres NAC avec sources vétérinaires, questions de consultation et contacts d’urgence publiés en France.
 - [x] Thèmes de partage, mosaïque JPEG et affiche A4 photo PDF, export manuel.

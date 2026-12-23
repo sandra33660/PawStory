@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "PawStory Carnet Adapté",
-    "slug": "pawstory-carnet-safe-local",
+    "name": "PawStory Carnet Lieux",
+    "slug": "pawstory-carnet-places-local",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -24,7 +24,7 @@
       "permissions": [
         "android.permission.VIBRATE"
       ],
-      "package": "com.sandra33.pawstory.beta.carnet.safe",
+      "package": "com.sandra33.pawstory.beta.carnet.places",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE_LOCATION",

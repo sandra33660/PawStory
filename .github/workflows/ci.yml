@@ -46,5 +46,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: psql -v ON_ERROR_STOP=1 -f tests/db/representative-schema.sql
       - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612220001_pawstory_v2.sql -f supabase/migrations/202612220002_private_documents_and_life.sql -f supabase/migrations/202612220003_private_places.sql
+      - run: psql -v ON_ERROR_STOP=1 -f tests/db/place-categories-before.sql -f supabase/migrations/202612230004_place_boarding_category.sql -f tests/db/place-categories.test.sql
       - run: psql -v ON_ERROR_STOP=1 -f tests/db/policies.test.sql
       - run: psql -v ON_ERROR_STOP=1 -f tests/db/places.test.sql

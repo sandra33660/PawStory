@@ -55,7 +55,7 @@ function PawStoryApp() {
   const [generation,setGeneration]=useState(0);
   return <View style={{flex:1,backgroundColor:colors.background}}>
     <View style={{backgroundColor:'#344A37',paddingHorizontal:12,paddingVertical:8}}>
-      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Carnet Adapté</Text>
+      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Carnet Lieux</Text>
       <Text style={{color:'#FFFFFF',fontSize:11}}>Pas de compte ni de synchronisation. Données fictives uniquement.</Text>
     </View>
     <AnimalProvider key={String(generation)} userId={DEMO_USER.id}><Main onLogout={()=>setGeneration(n=>n+1)}/></AnimalProvider>

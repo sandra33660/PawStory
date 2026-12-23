@@ -19,3 +19,5 @@ Cette édition Carnet possède son propre espace local. Elle coexiste avec la b�
 Carnet+ embarque Inter et Lora (six fichiers statiques, licences OFL incluses) et a son propre package, sans modifier la première bêta ni Carnet. La police du système n’est pas utilisée pour le texte de l’application; exceptions: les dialogues du système Android, hors interface de PawStory.
 
 PawStory Carnet Adapté est une installation séparée qui réserve automatiquement la zone des barres système (gestes ou trois boutons). Elle ne remplace ni n'importe les données des éditions précédentes.
+
+PawStory Carnet Lieux : édition de démonstration indépendante (package com.sandra33.pawstory.beta.carnet.places), distingue hôtels pour voyageurs et pensions d’animaux. Requêtes de carte explicites; résultats et accueil restent à confirmer. N’efface aucune autre édition.
