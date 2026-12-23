@@ -3,6 +3,8 @@ import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon'
 import { View, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { Text } from '../components/Typography';
 import { supabase } from '../lib/supabase';
+import {ensurePkceCrypto} from '../lib/nativeAuthStorage';
+import {authRecoveryRedirect} from '../lib/authLinks.mjs';
 import { clearAllHealthNotifications } from '../utils/notifications';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
@@ -41,7 +43,8 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
 
   const handleChangePassword = async () => {
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(user?.email); if (error) throw error;
+      ensurePkceCrypto();
+      const { error } = await supabase.auth.resetPasswordForEmail(user?.email,{redirectTo:authRecoveryRedirect}); if (error) throw error;
       Alert.alert('Email envoyé !', 'Un lien pour changer votre mot de passe a été envoyé à ' + user?.email);
     } catch (e) {
       Alert.alert("Erreur", "Impossible d'envoyer l'email");
