@@ -63,6 +63,9 @@ check_nav(){
  local mode="$1"
  wait_seen "Lieux"
  adb logcat -d -s ReactNativeJS > "beta-smoke/insets-$mode.txt"
+ adb shell dumpsys window displays > "beta-smoke/system-$mode.txt"
+ adb exec-out screencap -p > "beta-smoke/nav-$mode.png"
+ grep -i "navigationBars" "beta-smoke/system-$mode.txt" | tail -10 || true
  python3 - "$HEIGHT" "$DENSITY" "$mode" <<'PY'
 import json,re,sys,xml.etree.ElementTree as ET
 height,density,mode=int(sys.argv[1]),int(sys.argv[2]),sys.argv[3]
@@ -70,8 +73,19 @@ log=open(f'beta-smoke/insets-{mode}.txt').read()
 rows=[json.loads(s) for s in re.findall(r'PawStory safe insets: (\{[^\n]*?\})',log)]
 assert rows and not rows[-1]['keyboard'], 'keyboard still active or no native inset log'
 last=rows[-1]; bottom=last['bottom']
-assert bottom>0, f'expected measured bottom system inset in {mode}: {last}'
+# Android may already inset the app window, reporting bottom=0; check
+# the physical system navigation bar independently through WindowManager.
 limit=height-round(bottom*density/160)
+frames=[]
+for line in open(f'beta-smoke/system-{mode}.txt'):
+ if 'navigationBars' not in line or 'visible=false' in line or 'mVisible=false' in line: continue
+ m=re.search(r'(?:mFrame|frame)=(\[[^]]+\]\[[^]]+\]|Rect\([^)]*\))',line)
+ if m:
+  b=list(map(int,re.findall(r'-?\d+',m.group(1))))
+  if len(b)==4 and b[3]>=height-2 and b[3]>b[1] and b[2]>b[0]:frames.append(b)
+if frames:limit=min(limit,*[b[1] for b in frames])
+assert bottom>0 or frames, f'No native bottom inset or independent navigation frame: {last}'
+print(f'Physical navigation frames: {frames}; safe limit={limit}; raw bottom inset={bottom}')
 root=ET.parse('beta-smoke/ui.xml')
 for tab in ['Accueil','Animaux','Journal','Santé','Lieux']:
  nodes=[n for n in root.iter('node') if n.get('content-desc')==tab]
@@ -114,6 +128,7 @@ for mode in gestural threebutton;do
  wait_seen "Bordeaux"
  adb logcat -d -s ReactNativeJS > "beta-smoke/keyboard-$mode.txt"
  grep -F '"keyboard":true' "beta-smoke/keyboard-$mode.txt"
+ if grep -Fq 'content-desc="Lieux"' beta-smoke/ui.xml; then echo "Bottom tabs remain visible during keyboard input" >&2; exit 1; fi
  adb exec-out screencap -p > "beta-smoke/typing-$mode.png"
  adb shell input keyevent BACK
  wait_seen "Lieux"
