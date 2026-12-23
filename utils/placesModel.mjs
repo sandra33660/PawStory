@@ -1,9 +1,10 @@
 export const placeCategories=[
  {key:'park',label:'Parcs / promenades',search:'parc chiens',hint:'Vérifiez les zones, la laisse et les horaires.'},
  {key:'beach',label:'Plages',search:'plage chiens autorisés',hint:'Les règles peuvent varier selon la saison, l’heure et la commune.'},
- {key:'hotel',label:'Hôtels',search:'hôtel animaux acceptés',hint:'Demandez le nombre d’animaux, les restrictions et les frais.'},
- {key:'restaurant',label:'Restaurants',search:'restaurant chiens acceptés',hint:'Confirmez l’accès en salle ou en terrasse et les conditions.'},
- {key:'rental',label:'Locations',search:'location vacances animaux acceptés',hint:'Vérifiez l’annonce, le contrat et les frais éventuels.'},
+ {key:'hotel',label:'Hôtels acceptant les animaux',search:'hôtel pour voyageurs acceptant les animaux de compagnie',hint:'Hébergement pour vous et votre animal, pas une pension animale. Demandez les restrictions et les frais.'},
+ {key:'boarding',label:'Pensions / garde d’animaux',search:'pension pour animaux garde chiens chats hôtel animalier',hint:'Hébergement ou garde de votre animal (pension canine ou féline, garderie). Vérifiez les espèces, les places et les conditions.'},
+ {key:'restaurant',label:'Restaurants acceptant les animaux',search:'restaurant acceptant les animaux de compagnie',hint:'Confirmez l’accès en salle ou en terrasse, l’espèce et les conditions.'},
+ {key:'rental',label:'Locations de vacances acceptant les animaux',search:'location de vacances pour voyageurs acceptant les animaux de compagnie',hint:'Gîte, appartement ou maison de vacances pour vous et votre animal. Vérifiez l’annonce, le contrat et les frais.'},
  {key:'other',label:'Autres lieux',search:'',hint:'Contactez le lieu et vérifiez les conditions pour votre animal.'},
 ];
 export const acceptanceOptions=[{key:'unknown',label:'À vérifier'},{key:'allowed',label:'Accepté selon ma vérification'},{key:'conditional',label:'Sous conditions'},{key:'refused',label:'Non accepté'}];
@@ -23,12 +24,16 @@ export function parseCoordinates(lat,lon,{precision=4}={}){
 export function normalizeMapTerm(value){
  const t=clean(value);if(!t||t.length>160)throw Error('Saisissez une ville ou un lieu (160 caractères maximum).');return t;
 }
-export function searchMapUrl(provider,category,locality){
+export function mapSearchTerms(category,locality){
  const loc=normalizeMapTerm(locality);
  const cat=placeCategories.find(c=>c.key===category);
  if(!cat)throw Error('Catégorie inconnue.');
- if(provider==='google')return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([cat.search,loc].filter(Boolean).join(' '));
- if(provider==='osm')return 'https://www.openstreetmap.org/search?query='+encodeURIComponent(loc);
+ return [cat.search,loc].filter(Boolean).join(' ');
+}
+export function searchMapUrl(provider,category,locality){
+ const terms=mapSearchTerms(category,locality);
+ if(provider==='google')return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(terms);
+ if(provider==='osm')return 'https://www.openstreetmap.org/search?query='+encodeURIComponent(normalizeMapTerm(locality));
  throw Error('Cartographie inconnue.');
 }
 export function osmPlaceUrl(row){

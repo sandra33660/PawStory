@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCoordinates,projectPins,searchMapUrl,osmPlaceUrl,placePayload} from '../utils/placesModel.mjs';
+import {parseCoordinates,projectPins,mapSearchTerms,placeCategories,searchMapUrl,osmPlaceUrl,placePayload} from '../utils/placesModel.mjs';
 import {guideData,emergencySources,dialablePhone,sourcesCheckedOn} from '../utils/vetGuide.mjs';
 import {memoryPosterHtml} from '../utils/lifeModel.mjs';
 test('optional coordinates accept local decimal syntax, rounded GPS, valid boundaries only',()=>{
@@ -51,4 +51,32 @@ test('print poster embeds chosen jpeg, escapes captions, never includes location
  assert.ok(!memoryPosterHtml('Animal A',[synthetic],{includeCaptions:false}).includes('&lt;animal&gt;'));
  assert.throws(()=>memoryPosterHtml('Animal A',[{...synthetic,images:Array(10).fill(synthetic.images[0])}]));
  assert.throws(()=>memoryPosterHtml('Animal A',[{...synthetic,images:['https://example.invalid/x'] }]));
+});
+
+test('hotel, boarding, restaurants and vacation rentals retain distinct explicit search intent',()=>{
+ const locality='Saint-Émilion & zone ? #';
+ const expected={
+  hotel:'hôtel pour voyageurs acceptant les animaux de compagnie',
+  boarding:'pension pour animaux garde chiens chats hôtel animalier',
+  restaurant:'restaurant acceptant les animaux de compagnie',
+  rental:'location de vacances pour voyageurs acceptant les animaux de compagnie'
+ };
+ for(const [key,term] of Object.entries(expected)){
+  assert.equal(mapSearchTerms(key,locality),term+' '+locality);
+  const url=new URL(searchMapUrl('google',key,locality));
+  assert.equal(url.origin,'https://www.google.com');
+  assert.equal(url.pathname,'/maps/search/');
+  assert.equal(url.searchParams.get('query'),term+' '+locality);
+  assert.equal([...url.searchParams.keys()].length,2);
+  assert.equal(new URL(searchMapUrl('osm',key,locality)).searchParams.get('query'),locality);
+ }
+ assert.equal(placeCategories.filter(x=>x.key==='hotel').length,1);
+ assert.equal(placeCategories.filter(x=>x.key==='boarding').length,1);
+ assert.notEqual(expected.hotel,expected.boarding);
+ const old={name:'Ancien hôtel',locality:'Zone fictive',category:'hotel',acceptance:'unknown',favorite:true};
+ assert.equal(placePayload(old).category,'hotel');
+ assert.equal(placePayload(old).favorite,true);
+ assert.equal(placePayload({...old,category:'boarding'}).category,'boarding');
+ assert.equal(placePayload({...old,category:'boarding'}).favorite,true);
+ assert.throws(()=>placePayload({...old,category:'invalid'}));
 });
