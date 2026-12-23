@@ -1,0 +1,56 @@
+name: PawStory isolated real Supabase staging
+on:
+  pull_request:
+  push:
+    branches: ['dot/pawstory-v2']
+permissions:
+  contents: read
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.98.2'
+      - run: npm ci
+      - name: Launch isolated local synthetic Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/pawstory-staging"
+          bash tests/staging/prepare-local.sh "$STAGE"
+          # No remote link or project ref, only Docker containers on the runner.
+          supabase start --workdir "$STAGE" -x studio,imgproxy,realtime,logflare,vector,supavisor >"$RUNNER_TEMP/supabase-start.log" 2>&1 || { tail -100 "$RUNNER_TEMP/supabase-start.log"; exit 1; }
+          supabase status --workdir "$STAGE" -o env >"$RUNNER_TEMP/supabase-status.env"
+      - name: Exercise real Auth, REST, Storage and Edge Function
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/supabase-status.env"
+          set +a
+          export STAGING_EVIDENCE_DIR="$RUNNER_TEMP/staging-evidence"
+          mkdir -p "$STAGING_EVIDENCE_DIR"
+          node tests/staging/http-services.mjs | tee "$STAGING_EVIDENCE_DIR/http-test.txt"
+      - name: Validate actual PDF with Poppler
+        run: |
+          if ! command -v pdfinfo >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+          pdfinfo "$RUNNER_TEMP/staging-evidence/synthetic-health.pdf" | tee "$RUNNER_TEMP/staging-evidence/pdfinfo.txt"
+          pdftotext "$RUNNER_TEMP/staging-evidence/synthetic-health.pdf" - | tee "$RUNNER_TEMP/staging-evidence/pdf-text.txt"
+          grep -F 'PawStory - Carnet de sante' "$RUNNER_TEMP/staging-evidence/pdf-text.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-staging-test-evidence
+          path: ${{ runner.temp }}/staging-evidence/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Stop and erase local synthetic data
+        if: always()
+        run: supabase stop --workdir "$RUNNER_TEMP/pawstory-staging" --no-backup || true
