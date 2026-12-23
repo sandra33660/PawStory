@@ -66,3 +66,6 @@ Avant toute release :
 
 ### Périmètre autour d’un centre
 Rayons 5, 10, 25 (défaut), 50 ou 100 km. Le centre approximatif (position demandée une fois sur action ou coordonnées saisies) reste en mémoire de l’écran, effaçable; il n’est pas enregistré comme repère d’un lieu. La saisie de ville reste disponible sans permission. Google Maps reçoit une préférence de rayon dans son texte de recherche, sans garantie; OpenStreetMap centre une zone et un zoom approximatifs, sans filtre. Le filtre Mes lieux est calculé localement à vol d’oiseau à partir des coordonnées déjà enregistrées, trié par distance; les lieux sans repère restent dans un groupe séparé, jamais déclarés proches. Aucun envoi de centre sans ouverture volontaire de la carte.
+
+## Prépublication : tests réels isolés
+Voir [checklist de publication](docs/LAUNCH_READINESS.md). Le workflow staging instancie Supabase réel local avec baseline v1 synthétique et quatre migrations; il ne se connecte à aucun projet hébergé.
