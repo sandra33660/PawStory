@@ -33,7 +33,7 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
-      "versionCode": 101,
+      "versionCode": 102,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {

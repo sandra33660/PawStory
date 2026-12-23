@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {radiusChoices,defaultRadiusKm,validateRadiusKm,mapSearchTerms,searchMapUrl,osmAreaUrl,haversineKm,splitPlacesByRadius} from '../utils/placesModel.mjs';
 import {capturePointWithLocation} from '../utils/locationCapture.mjs';
 const centre={latitude:0,longitude:0};
-test('radius choices default to 10 km and external search remains a preference',()=>{
- assert.deepEqual(radiusChoices,[5,10,25,50,100]);assert.equal(defaultRadiusKm,10);
+test('radius choices default to 25 km and external search remains a preference',()=>{
+ assert.deepEqual(radiusChoices,[5,10,25,50,100]);assert.equal(defaultRadiusKm,25);
  for(const r of radiusChoices)assert.equal(validateRadiusKm(r),r);
  for(const bad of [0,null,undefined,-10,11,101,'x',Infinity])assert.throws(()=>validateRadiusKm(bad));
  const point={latitude:44.837,longitude:-0.579};

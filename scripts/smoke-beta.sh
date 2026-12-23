@@ -100,9 +100,13 @@ deny_location(){
 start
 tap "Lieux"
 wait_seen "Sorties et lieux"
-scroll_find "Périmètre de recherche"
+scroll_find "25 km"
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+r=ET.parse("beta-smoke/ui.xml")
+assert any(n.get("content-desc")=="25 km" and n.get("selected")=="true" for n in r.iter("node")), "Default 25 km should be selected"
+PY
 adb exec-out screencap -p > beta-smoke/radius-default.png
-tap "25 km"
 tap "Utiliser ma position actuelle (approximative)"
 deny_location
 go_top
@@ -145,6 +149,7 @@ start
 tap "Lieux"
 tap "Mes lieux"
 manual_center
+tap "10 km"
 tap "Filtrer les lieux dans un rayon de 10 km"
 scroll_find "1 trouvé(s) · 1 hors périmètre"
 adb exec-out screencap -p > beta-smoke/filter-10-count.png
