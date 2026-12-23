@@ -31,3 +31,6 @@
 
 ## Principe produit
 Un compagnon n'est pas un flux à optimiser. Le journal est privé par défaut; l'utilisateur ouvre ses souvenirs quand il le souhaite, contrôle les notifications et le partage, y compris si son animal n'est plus là.
+
+- [x] Rayon configurable, préférence dans les liens externes et périmètre réel des lieux privés géocodés, sans requête réseau de filtrage.
+- [ ] Pour découvrir de nouveaux lieux strictement dans un rayon : évaluer la documentation officielle Geoapify Places API (https://apidocs.geoapify.com/docs/places/), filtre cercle/proximité et conditions éventuelles d’accueil des chiens, quota et attribution (https://www.geoapify.com/pricing/index.html), clé/proxy à protéger et limites à valider avant activation. Ne jamais présenter les tags incomplets comme garantie. Google Maps URLs ne documente pas de filtre de rayon (https://developers.google.com/maps/documentation/urls/get-started). Overpass Turbo permet un lien vers un éditeur avec requête préremplie (https://wiki.openstreetmap.org/wiki/Overpass_turbo/URL_Parameters), mais il n’est pas un parcours grand public et les instances publiques ne sont pas un backend d’application (https://dev.overpass-api.de/overpass-doc/en/preface/commons.html). Aucun fournisseur API ajouté dans cette version.

@@ -24,17 +24,57 @@ export function parseCoordinates(lat,lon,{precision=4}={}){
 export function normalizeMapTerm(value){
  const t=clean(value);if(!t||t.length>160)throw Error('Saisissez une ville ou un lieu (160 caractères maximum).');return t;
 }
-export function mapSearchTerms(category,locality){
- const loc=normalizeMapTerm(locality);
+export const radiusChoices=Object.freeze([5,10,25,50,100]);
+export const defaultRadiusKm=10;
+export function validateRadiusKm(radius){
+ const value=Number(radius);if(!radiusChoices.includes(value))throw Error('Rayon invalide.');return value;
+}
+function validCenter(point){
+ if(!point)throw Error('Choisissez un centre de recherche.');
+ const c=parseCoordinates(point.latitude,point.longitude);if(c.latitude===null)throw Error('Choisissez un centre de recherche.');return c;
+}
+export function mapSearchTerms(category,locality,{radiusKm=null,center=null}={}){
+ const p=center?validCenter(center):null;
+ const loc=p?`${p.latitude}, ${p.longitude}`:normalizeMapTerm(locality);
  const cat=placeCategories.find(c=>c.key===category);
  if(!cat)throw Error('Catégorie inconnue.');
+ if(radiusKm!=null){const r=validateRadiusKm(radiusKm);return [cat.search||'lieux',`dans un rayon de ${r} km autour de`,loc].join(' ');}
  return [cat.search,loc].filter(Boolean).join(' ');
 }
-export function searchMapUrl(provider,category,locality){
- const terms=mapSearchTerms(category,locality);
+export function searchMapUrl(provider,category,locality,options={}){
+ const terms=mapSearchTerms(category,locality,options);
  if(provider==='google')return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(terms);
- if(provider==='osm')return 'https://www.openstreetmap.org/search?query='+encodeURIComponent(normalizeMapTerm(locality));
+ if(provider==='osm')return options.center?osmAreaUrl(options.center,options.radiusKm??defaultRadiusKm):'https://www.openstreetmap.org/search?query='+encodeURIComponent(normalizeMapTerm(locality));
  throw Error('Cartographie inconnue.');
+}
+// Maps URLs have no strict radius parameter; OSM's viewport depends on
+// screen dimensions and latitude. Approximate a useful map scale only.
+export function osmAreaUrl(center,radiusKm){
+ const p=validCenter(center),r=validateRadiusKm(radiusKm);
+ const lat=Math.max(-85.0511,Math.min(85.0511,p.latitude));
+ const latScale=Math.max(0.01,Math.cos(lat*Math.PI/180));
+ const zoom=Math.max(2,Math.min(15,Math.floor(Math.log2(40075*latScale/(2*r)))));
+ return 'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+p.longitude+'#map='+zoom+'/'+lat+'/'+p.longitude;
+}
+const earthRadiusKm=6371.0088;
+export function haversineKm(from,to){
+ const a=validCenter(from),b=validCenter(to),rad=Math.PI/180;
+ const dLat=(b.latitude-a.latitude)*rad,dLon=(b.longitude-a.longitude)*rad;
+ const h=Math.sin(dLat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dLon/2)**2;
+ return 2*earthRadiusKm*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
+}
+// Local-only filtering, no geocoding or data mutation. Unknown coordinates
+// remain discoverable as a separate group; they are never treated as nearby.
+export function splitPlacesByRadius(rows,center,radiusKm){
+ const p=validCenter(center),r=validateRadiusKm(radiusKm);
+ const within=[],unknown=[];let outsideCount=0;
+ for(const row of rows){
+   let distanceKm;
+   try{distanceKm=haversineKm(p,row);}catch{unknown.push(row);continue;}
+   if(distanceKm<=r+1e-9)within.push({...row,distanceKm});else outsideCount++;
+ }
+ within.sort((a,b)=>a.distanceKm-b.distanceKm);
+ return {within,unknown,outsideCount};
 }
 export function osmPlaceUrl(row){
  const c=parseCoordinates(row.latitude,row.longitude);
