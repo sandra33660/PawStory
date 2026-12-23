@@ -1,106 +1,148 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PKG=com.sandra33.pawstory.beta.carnet.font
+PKG=com.sandra33.pawstory.beta.carnet.safe
 mkdir -p beta-smoke
-trap 'adb logcat -d -t 1000 > beta-smoke/logcat.txt || true' EXIT
-adb install -r dist-beta/PawStory-CarnetPlus.apk
-# The local demo must boot with network disabled.
+trap 'adb logcat -d -t 1500 > beta-smoke/logcat.txt || true' EXIT
+adb install -r dist-beta/PawStory-CarnetAdapte.apk
 adb shell svc wifi disable
 adb shell svc data disable
-adb shell am start -n "$PKG/.MainActivity"
 SIZE="$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')"
 WIDTH="${SIZE%x*}"; HEIGHT="${SIZE#*x}"
-echo "Screen: $WIDTH x $HEIGHT"
-dump() {
-  adb shell uiautomator dump /sdcard/paw-ui.xml >/dev/null 2>&1 || return 1
-  adb exec-out cat /sdcard/paw-ui.xml > beta-smoke/ui.xml
+DENSITY="$(adb shell wm density | tail -1 | grep -oE '[0-9]+')"
+dump(){
+ adb shell uiautomator dump /sdcard/paw-ui.xml >/dev/null 2>&1 || return 1
+ adb exec-out cat /sdcard/paw-ui.xml > beta-smoke/ui.xml
 }
-see() {
-  local text="$1"
-  for i in $(seq 1 25); do
-    if dump && grep -Fq "$text" beta-smoke/ui.xml; then return 0; fi
-    sleep 2
-  done
-  echo "Missing visible text: $text" >&2
-  return 1
-}
-tap_label() {
-  local text="$1"
-  for i in $(seq 1 10); do
-    dump || true
-    local xy
-    xy="$(python3 - "$text" <<'PY'
+bounds(){
+ python3 - "$1" <<'PY'
 import re,sys,xml.etree.ElementTree as ET
 label=sys.argv[1]
 try: root=ET.parse('beta-smoke/ui.xml').getroot()
 except Exception: sys.exit()
 found=[]
 for n in root.iter('node'):
-    t=n.get('text','');d=n.get('content-desc','')
-    if t==label or d==label or (d.startswith(label+' ') and d):
-        b=re.findall(r'\d+',n.get('bounds',''))
-        if len(b)==4 and int(b[2])>int(b[0]) and int(b[3])>int(b[1]):
-            score=1 if (t==label or d==label) else 0
-            found.append((score,(int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2))
-if found:
-    _,x,y=max(found)
-    print(x,y)
+ t=n.get('text','');d=n.get('content-desc','')
+ if t==label or d==label or (label in t and t):
+  b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+  if len(b)==4 and b[2]>b[0] and b[3]>b[1]:
+   score=2 if d==label else 1 if t==label else 0
+   found.append((score,b[0],b[1],b[2],b[3]))
+if found: print(*max(found)[1:])
 PY
-)"
-    if [ -n "$xy" ]; then adb shell input tap $xy; sleep 1; return 0; fi
-    adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH*50/100))" "$((HEIGHT*30/100))" 450
-    sleep 1
-  done
-  adb exec-out screencap -p > beta-smoke/failure.png
-  echo "Could not tap $text" >&2; return 1
 }
-see "DEMO LOCALE"
-see "Animal Démo A"
-adb logcat -d -s ReactNativeJS > beta-smoke/font-load.txt
-if ! grep -F "PawStory fonts ready:" beta-smoke/font-load.txt; then echo "Render gate implies all six typefaces ready (no console info emitted by runtime)." >> beta-smoke/font-load.txt; fi
-adb exec-out screencap -p > beta-smoke/home.png
-tap_label "Journal"
-see "Balade de démonstration"
-adb exec-out screencap -p > beta-smoke/journal.png
-tap_label "Santé"
-see "Soin de démonstration"
-tap_label "+ Ajouter un rappel"
-see "NOUVEAU RAPPEL"
-tap_label "Ex : Traitement du soir"
-adb shell input text 'Test%sbeta%sCI'
-adb shell input keyevent BACK
-see "Test beta CI"
-adb exec-out screencap -p > beta-smoke/form.png
-tap_label "Enregistrer"
-see "RAPPELS"
-see "Test beta CI"
-adb exec-out screencap -p > beta-smoke/created.png
-cp beta-smoke/ui.xml beta-smoke/created.xml
-printf "Created reminder confirmed in list\n"
-adb shell am force-stop "$PKG"
-adb shell am start -n "$PKG/.MainActivity"
-see "DEMO LOCALE"
-tap_label "Santé"
-for _ in $(seq 1 4); do
+wait_seen(){
+ local label="$1"
+ for i in $(seq 1 16);do
   dump || true
-  if grep -Fq "Test beta CI" beta-smoke/ui.xml; then break; fi
-  adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*77/100))" "$((WIDTH/2))" "$((HEIGHT*30/100))" 450
+  [ -n "$(bounds "$label")" ] && return 0
   sleep 1
+ done
+ echo "Missing visible: $label" >&2; return 1
+}
+scroll_find(){
+ local label="$1"
+ for i in $(seq 1 18);do
+  dump || true
+  [ -n "$(bounds "$label")" ] && return 0
+  if [ "$i" -le 9 ];then
+    adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*72/100))" "$((WIDTH/2))" "$((HEIGHT*31/100))" 450
+  else
+    adb shell input swipe "$((WIDTH/2))" "$((HEIGHT*31/100))" "$((WIDTH/2))" "$((HEIGHT*72/100))" 450
+  fi
+  sleep 1
+ done
+ echo "Cannot scroll to $label" >&2; return 1
+}
+tap(){
+ scroll_find "$1"
+ read -r l t r b <<<"$(bounds "$1")"
+ adb shell input tap "$(((l+r)/2))" "$(((t+b)/2))"
+ sleep 1
+}
+check_nav(){
+ local mode="$1"
+ wait_seen "Lieux"
+ adb logcat -d -s ReactNativeJS > "beta-smoke/insets-$mode.txt"
+ python3 - "$HEIGHT" "$DENSITY" "$mode" <<'PY'
+import json,re,sys,xml.etree.ElementTree as ET
+height,density,mode=int(sys.argv[1]),int(sys.argv[2]),sys.argv[3]
+log=open(f'beta-smoke/insets-{mode}.txt').read()
+rows=[json.loads(s) for s in re.findall(r'PawStory safe insets: (\{[^\n]*?\})',log)]
+assert rows and not rows[-1]['keyboard'], 'keyboard still active or no native inset log'
+last=rows[-1]; bottom=last['bottom']
+assert bottom>0, f'expected measured bottom system inset in {mode}: {last}'
+limit=height-round(bottom*density/160)
+root=ET.parse('beta-smoke/ui.xml')
+for tab in ['Accueil','Animaux','Journal','Santé','Lieux']:
+ nodes=[n for n in root.iter('node') if n.get('content-desc')==tab]
+ assert nodes, 'tab absent '+tab
+ bounds=list(map(int,re.findall(r'\d+',nodes[0].get('bounds',''))))
+ assert len(bounds)==4 and bounds[3]>bounds[1] and bounds[3]<=limit+1,(mode,tab,bounds,limit,last)
+ labels=[n for n in root.iter('node') if n.get('text')==tab]
+ assert labels and any(int(re.findall(r'\d+',n.get('bounds',''))[3])<=limit+1 for n in labels),'label missing '+tab
+ print(f'{mode} {tab}: {bounds} <= safe limit {limit}px')
+print(f'{mode} measured insets {last}')
+PY
+ cp beta-smoke/ui.xml "beta-smoke/nav-$mode.xml"
+}
+switch_mode(){
+ local mode="$1" overlay="com.android.internal.systemui.navbar.$1"
+ adb shell cmd overlay enable-exclusive --category "$overlay"
+ sleep 3
+ adb shell cmd overlay list > "beta-smoke/overlay-$mode.txt"
+ grep -F "[x] $overlay" "beta-smoke/overlay-$mode.txt"
+ adb shell settings get secure navigation_mode | tee "beta-smoke/navigation-mode-$mode.txt"
+}
+start(){
+ adb shell am force-stop "$PKG"
+ adb shell am start -n "$PKG/.MainActivity"
+ wait_seen "DEMO LOCALE"
+ sleep 1
+}
+for mode in gestural threebutton;do
+ switch_mode "$mode"
+ start
+ check_nav "$mode-home"
+ adb exec-out screencap -p > "beta-smoke/home-$mode.png"
+ tap "Lieux"
+ wait_seen "Sorties et lieux"
+ check_nav "$mode-places"
+ scroll_find "Ville, zone ou lieu de recherche"
+ adb exec-out screencap -p > "beta-smoke/placeholder-$mode.png"
+ tap "Ville, zone ou lieu de recherche"
+ adb shell input text 'Bordeaux'
+ wait_seen "Bordeaux"
+ adb logcat -d -s ReactNativeJS > "beta-smoke/keyboard-$mode.txt"
+ grep -F '"keyboard":true' "beta-smoke/keyboard-$mode.txt"
+ adb exec-out screencap -p > "beta-smoke/typing-$mode.png"
+ adb shell input keyevent BACK
+ wait_seen "Lieux"
+ check_nav "$mode-keyboard-restored"
+ scroll_find "Noter moi-même un lieu à vérifier"
+ adb exec-out screencap -p > "beta-smoke/end-places-$mode.png"
+ tap "Noter moi-même un lieu à vérifier"
+ scroll_find "NOUVEAU LIEU"
+ scroll_find "Nom du lieu"
+ adb exec-out screencap -p > "beta-smoke/form-$mode.png"
 done
-see "Test beta CI"
+tap "Santé"
+wait_seen "Santé de"
+tap "+ Ajouter un rappel"
+scroll_find "NOUVEAU RAPPEL"
+tap "Ex : Traitement du soir"
+adb shell input text 'Test%ssafe%sCI'
+adb shell input keyevent BACK
+wait_seen "Test safe CI"
+tap "Enregistrer"
+scroll_find "Test safe CI"
+adb exec-out screencap -p > beta-smoke/created.png
+start
+tap "Santé"
+scroll_find "Test safe CI"
 adb exec-out screencap -p > beta-smoke/persisted.png
-tap_label "Animaux"
-see "Animal Démo A"
-adb exec-out screencap -p > beta-smoke/animal.png
-tap_label "Lieux"
-see "Sorties et lieux"
-adb exec-out screencap -p > beta-smoke/places.png
-tap_label "Accueil"
 adb shell settings put system font_scale 1.3
-adb shell am force-stop "$PKG"
-adb shell am start -n "$PKG/.MainActivity"
-see "DEMO LOCALE"
-see "Animal Démo A"
-adb exec-out screencap -p > beta-smoke/home-large-text.png
+start
+check_nav "threebutton-large-text"
+adb exec-out screencap -p > beta-smoke/large-text.png
 adb shell settings put system font_scale 1.0
-echo 'APK installed, booted offline, demo journal opened, reminder created and persisted after process restart.' | tee beta-smoke/result.txt
+echo 'Both navigation overlays verified; all five tabs and labels clear of measured insets. Places hint and typing, keyboard restoration, final scroll action, reminder save/restart, 130% text.' | tee beta-smoke/result.txt

@@ -88,10 +88,10 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
   };
   const button=(label,fn)=> <TouchableOpacity disabled={busy} onPress={fn} style={[globalStyles.btn,{backgroundColor:colors.primary,marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
   if(loading)return <View style={globalStyles.center}><ActivityIndicator/></View>;
-  return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
+  return <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
     {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginBottom:8}}>{error}</Text>:null}
     {form?<><Text style={globalStyles.title}>{creating?'Ajouter un compagnon':'Modifier la fiche'}</Text>
-      {fields.map(([label,key])=><View key={key} style={{marginBottom:10}}><Text style={globalStyles.infoLabel}>{label}</Text><TextInput style={globalStyles.input} value={String(form[key]??'')} onChangeText={v=>setForm(f=>({...f,[key]:v}))} keyboardType={key==='weight'?'decimal-pad':'default'}/></View>)}
+      {fields.map(([label,key])=><View key={key} style={{marginBottom:10}}><Text style={globalStyles.infoLabel}>{label}</Text><TextInput accessibilityLabel={label} style={globalStyles.input} value={String(form[key]??'')} onChangeText={v=>setForm(f=>({...f,[key]:v}))} keyboardType={key==='weight'?'decimal-pad':'default'}/></View>)}
       <Text style={globalStyles.infoLabel}>Date de naissance</Text>
       {Platform.OS==='web'?<TextInput style={globalStyles.input} value={form.birthdate||''} placeholder="AAAA-MM-JJ" onChangeText={birthdate=>setForm(f=>({...f,birthdate}))}/>:<>
        <TouchableOpacity style={globalStyles.input} onPress={()=>setPicker(true)}><Text>{form.birthdate?formatDateFR(form.birthdate):'Choisir la date'}</Text></TouchableOpacity>

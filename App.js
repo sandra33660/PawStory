@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Platform, StatusBar, ScrollView, TouchableOpacity } from 'react-native';
+import { View, ScrollView, TouchableOpacity } from 'react-native';
 import { Text } from './components/Typography';
+import AppFrame from './components/AppFrame';
 import FontGate from './components/FontGate';
 import { fontNotices } from './constants/fontNotices';
 import { AnimalProvider, AnimalSwitcher, useAnimals } from './lib/AnimalContext';
@@ -27,7 +28,7 @@ function Main({onLogout}) {
   if(overlay==='guide') return <PetGuide onBack={()=>setOverlay(null)} onEmergency={()=>setOverlay('emergency')}/>;
   if(overlay==='emergency') return <Emergency onBack={()=>setOverlay(null)}/>;
   if(overlay==='profile') return <Profile onBack={()=>setOverlay(null)} onLogout={onLogout} onPrivacy={()=>setOverlay('privacy')} onLegal={()=>setOverlay('legal')}/>;
-  return <View style={{flex:1,paddingTop:0,backgroundColor:colors.background}}>
+  return <View style={{flex:1,backgroundColor:colors.background}}>
     <AnimalSwitcher onAdd={()=>{setAdding(true);setTab('animal');}}/>
     <View key={String(selectedId)} style={{flex:1}}>
       {tab==='home' && <Home onProfile={()=>setOverlay('profile')} onGuide={()=>setOverlay('guide')} onEmergency={()=>setOverlay('emergency')} onPlaces={()=>changeTab('places')} onHealth={()=>changeTab('health')} onJournal={()=>changeTab('journal')} onAddAnimal={()=>{setAdding(true);setTab('animal');}}/>}
@@ -52,14 +53,13 @@ function DemoInfo({onBack}){
 }
 function PawStoryApp() {
   const [generation,setGeneration]=useState(0);
-  return <View style={{flex:1,backgroundColor:colors.background,paddingTop:Platform.OS==='android'?(StatusBar.currentHeight||0):0}}>
-    <StatusBar barStyle="dark-content" backgroundColor={colors.background}/>
+  return <View style={{flex:1,backgroundColor:colors.background}}>
     <View style={{backgroundColor:'#344A37',paddingHorizontal:12,paddingVertical:8}}>
-      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Carnet+</Text>
+      <Text accessibilityRole="header" accessibilityLabel="DEMO LOCALE" style={{color:'#FFFFFF',fontSize:13,fontWeight:'700'}}>DEMO LOCALE — PawStory Carnet Adapté</Text>
       <Text style={{color:'#FFFFFF',fontSize:11}}>Pas de compte ni de synchronisation. Données fictives uniquement.</Text>
     </View>
     <AnimalProvider key={String(generation)} userId={DEMO_USER.id}><Main onLogout={()=>setGeneration(n=>n+1)}/></AnimalProvider>
   </View>;
 }
 
-export default function App(){return <FontGate><PawStoryApp/></FontGate>;}
+export default function App(){return <AppFrame><FontGate><PawStoryApp/></FontGate></AppFrame>;}

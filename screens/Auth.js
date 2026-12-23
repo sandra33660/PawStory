@@ -49,9 +49,9 @@ export default function Auth({ mode, onSuccess, onBack }) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 32 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 32 }}>
         <TouchableOpacity onPress={onBack} style={globalStyles.backBtn}>
           <Text style={globalStyles.backBtnText}>← Retour</Text>
         </TouchableOpacity>

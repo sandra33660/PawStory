@@ -65,7 +65,7 @@ export default function Places(){
  const button=(label,onPress)=><TouchableOpacity accessibilityRole="button" onPress={onPress} disabled={busy} accessibilityState={{disabled:busy}} style={[globalStyles.btn,{backgroundColor:'#344A37',marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
  const selectedCategory=placeCategories.find(c=>c.key===category);
  const visible=places.filter(p=>(!favorites||p.favorite)&&[p.name,p.locality,p.notes,categoryLabel(p.category)].some(v=>String(v||'').toLowerCase().includes(filter.toLowerCase())));
- return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:18,paddingBottom:40}}>
+ return <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} style={{backgroundColor:colors.background}} contentContainerStyle={{padding:18,paddingBottom:40}}>
   <Text accessibilityRole="header" style={globalStyles.screenTitle}>Sorties et lieux</Text>
   <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:10}}>{[['discover','Découvrir'],['saved','Mes lieux'],['adventures','Mes aventures']].map(([key,label])=>chip(label,()=>changeTab(key),tab===key))}</View>
   {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
