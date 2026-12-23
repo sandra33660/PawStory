@@ -23,7 +23,7 @@ except Exception: sys.exit()
 found=[]
 for n in root.iter('node'):
  t=n.get('text','');d=n.get('content-desc','')
- if t==label or d==label or (label in t and t):
+ if t==label or d==label or (label in t and t) or (label in d and d):
   b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
   if len(b)==4 and b[2]>b[0] and b[3]>b[1]:
    score=2 if d==label else 1 if t==label else 0
@@ -108,7 +108,7 @@ tap "Animaux"
 tap "Modifier la photo"
 choose "Allow all photos and videos" "Allow all" "Allow" "Autoriser" || true
 adb exec-out screencap -p > beta-smoke/photo-picker.png
-choose "PawStory-test-photo.png" "PawStory-test-photo" "Photo taken" "Today" || { echo 'Photo picker needs visual review' >&2; exit 1; }
+choose "PawStory-test-photo.png" "PawStory-test-photo" "Photo taken on" "Today" || { echo 'Photo picker needs visual review' >&2; exit 1; }
 choose "Done" "Crop" "Save" "OK" "Apply" || true
 wait_seen "Animal staging A"
 node tests/staging/android-data.mjs photo

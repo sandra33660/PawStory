@@ -22,7 +22,7 @@ export async function notificationPermission() {
 let chain = Promise.resolve();
 async function clearQueue(){if(Platform.OS!=='web')await Notifications.cancelAllScheduledNotificationsAsync();}
 export function clearAllHealthNotifications(){
-  const job=chain.catch(()=>{}).then(clearQueue);
+  const job=chain.catch(()=>{}).then(async()=>{await clearQueue();if(Platform.OS!=='web')await Notifications.dismissAllNotificationsAsync();});
   chain=job;
   return job;
 }
@@ -74,6 +74,7 @@ export function cancelReminderNotifications(reminderId){
     if(Platform.OS==='web')return;
     const existing=await Notifications.getAllScheduledNotificationsAsync();
     for(const n of existing)if(n.content.data?.reminderId===String(reminderId))await Notifications.cancelScheduledNotificationAsync(n.identifier);
+    for(const n of await Notifications.getPresentedNotificationsAsync())if(n.request.content.data?.reminderId===String(reminderId))await Notifications.dismissNotificationAsync(n.request.identifier);
   });
   chain=job;
   return job;
@@ -84,12 +85,14 @@ export function pauseAnimalNotifications(animalId,reminderIds=[]){
     if(Platform.OS==='web')return;
     const known=new Set(reminderIds.map(String));
     const existing=await Notifications.getAllScheduledNotificationsAsync();
+    const belongs=data=>data.animalId===String(animalId)||known.has(String(data.reminderId))||(!data.animalId&&!data.reminderId);
     for(const n of existing){
       const data=n.content.data||{};
       // v1 scheduled untagged notifications; migration will rebuild active pets' queue.
-      if(data.animalId===String(animalId)||known.has(String(data.reminderId))||(!data.animalId&&!data.reminderId))
+      if(belongs(data))
         await Notifications.cancelScheduledNotificationAsync(n.identifier);
     }
+    for(const n of await Notifications.getPresentedNotificationsAsync())if(belongs(n.request.content.data||{}))await Notifications.dismissNotificationAsync(n.request.identifier);
   });
   chain=job;
   return job;
