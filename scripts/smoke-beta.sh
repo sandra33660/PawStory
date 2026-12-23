@@ -2,7 +2,7 @@
 set -euo pipefail
 PKG=com.sandra33.pawstory.beta.carnet.places
 mkdir -p beta-smoke
-trap 'adb logcat -d -t 1500 > beta-smoke/logcat.txt || true' EXIT
+trap 'adb exec-out screencap -p > beta-smoke/final-screen.png || true; adb logcat -d -t 1500 > beta-smoke/logcat.txt || true' EXIT
 adb install -r dist-beta/PawStory-CarnetLieux.apk
 adb shell svc wifi disable
 adb shell svc data disable
@@ -107,43 +107,37 @@ adb shell dumpsys activity activities > beta-smoke/google-activity.txt
 grep -F 'android.intent.action.VIEW' beta-smoke/google-intent.txt
 grep -F 'www.google.com' beta-smoke/google-intent.txt
 adb exec-out screencap -p > beta-smoke/google-opened.png
-adb shell am start -n "$PKG/.MainActivity"
-wait_seen "DEMO LOCALE"
-wait_seen "Lieux"
-# React Native stays active on return; if the phone recreated the activity,
-# use the same visible button and type the synthetic locality again.
+# External provider is intentionally tested in a fresh PawStory session.
+start
 tap "Lieux"
-go_top
 tap "Pensions / garde d’animaux"
 scroll_find "Ville, zone ou lieu de recherche"
-dump
-if [ -z "$(bounds "Bordeaux")" ];then
- tap "Ville, zone ou lieu de recherche"
- adb shell input text 'Bordeaux'
- adb shell input keyevent BACK
-fi
-scroll_find "Ouvrir la localité sur OpenStreetMap (sans filtre)"
+tap "Ville, zone ou lieu de recherche"
+adb shell input text 'Bordeaux'
+wait_seen "Bordeaux"
+adb shell input keyevent BACK
+wait_seen "Lieux"
+scroll_find "Recherche Google Maps : pension pour animaux garde chiens chats hôtel animalier Bordeaux"
+scroll_find "Ouvrir la localité sur OpenStreetMap"
 adb logcat -c
-tap "Ouvrir la localité sur OpenStreetMap (sans filtre)"
+tap "Ouvrir la localité sur OpenStreetMap"
 sleep 3
 adb logcat -d -s ActivityTaskManager > beta-smoke/osm-intent.txt
 adb shell dumpsys activity activities > beta-smoke/osm-activity.txt
 grep -F 'android.intent.action.VIEW' beta-smoke/osm-intent.txt
 grep -F 'www.openstreetmap.org' beta-smoke/osm-intent.txt
 adb exec-out screencap -p > beta-smoke/osm-opened.png
-adb shell am start -n "$PKG/.MainActivity"
-wait_seen "DEMO LOCALE"
-wait_seen "Lieux"
+# External provider is intentionally tested in a fresh PawStory session.
+start
 tap "Lieux"
-go_top
 tap "Pensions / garde d’animaux"
 scroll_find "Ville, zone ou lieu de recherche"
-dump
-if [ -z "$(bounds "Bordeaux")" ];then
- tap "Ville, zone ou lieu de recherche"
- adb shell input text 'Bordeaux'
- adb shell input keyevent BACK
-fi
+tap "Ville, zone ou lieu de recherche"
+adb shell input text 'Bordeaux'
+wait_seen "Bordeaux"
+adb shell input keyevent BACK
+wait_seen "Lieux"
+scroll_find "Recherche Google Maps : pension pour animaux garde chiens chats hôtel animalier Bordeaux"
 tap "Noter moi-même un lieu à vérifier"
 scroll_find "NOUVEAU LIEU"
 tap "Nom du lieu"

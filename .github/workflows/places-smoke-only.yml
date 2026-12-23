@@ -1,0 +1,49 @@
+name: Verify exact Carnet Lieux APK
+on:
+  push:
+    branches: ['dot/pawstory-beta-carnet-places-smoke']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PawStory-CarnetLieux-Android
+          path: dist-beta
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 51283625303
+      - run: |
+          cd dist-beta
+          sha256sum -c SHA256.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools emulator'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/smoke-beta.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CarnetLieux-exact-apk-screens
+          path: beta-smoke/
+          retention-days: 14
