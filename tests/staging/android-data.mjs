@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {deflateSync} from 'node:zlib';
 import {createClient} from '@supabase/supabase-js';
 import {buildHealthPdf} from '../../utils/healthPdf.mjs';
 import {writeFileSync,readFileSync,mkdirSync} from 'node:fs';
@@ -22,7 +23,14 @@ if(mode==='seed'){
   const {c,user}=await account(alias);
   ok(await c.from('animals').insert({user_id:user.id,name:'Animal staging '+alias.toUpperCase(),species:'Chien',weight:10}).select().single(),'seed animal');
  }
- const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRhkAAAAASUVORK5CYII=','base64');
+ // A real 256x256 RGB PNG, generated from synthetic pixels. Each chunk has a CRC32.
+ const width=256,height=256;
+ const crc32=bytes=>{let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
+ const chunk=(type,bytes)=>{const label=Buffer.from(type),len=Buffer.alloc(4),crc=Buffer.alloc(4);len.writeUInt32BE(bytes.length);crc.writeUInt32BE(crc32(Buffer.concat([label,bytes])));return Buffer.concat([len,label,bytes,crc]);};
+ const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(width,0);ihdr.writeUInt32BE(height,4);ihdr[8]=8;ihdr[9]=2;
+ const pixels=Buffer.alloc((width*3+1)*height);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=y*(width*3+1)+1+x*3;pixels[i]=x;pixels[i+1]=y;pixels[i+2]=120;}
+ const photo=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]);
  writeFileSync(dir+'/PawStory-test-photo.png',photo);
  writeFileSync(dir+'/PawStory-test.pdf',buildHealthPdf({name:'Animal synthétique',species:'Chien'},[],[],[]));
  console.log('Seeded two local user accounts and synthetic media.');
