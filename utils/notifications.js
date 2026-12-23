@@ -10,7 +10,7 @@ Notifications.setNotificationHandler({
 });
 export const requestPermissions = async () => {
   if (Platform.OS === 'web') return false;
-  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health', { name: 'Rappels santé', importance: Notifications.AndroidImportance.HIGH });
+  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health', { name: 'Rappels santé', importance: Notifications.AndroidImportance.HIGH, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE });
   const existing = await Notifications.getPermissionsAsync();
   if (existing.status === 'granted') return true;
   return (await Notifications.requestPermissionsAsync()).status === 'granted';
@@ -26,7 +26,7 @@ export function clearAllHealthNotifications(){
   chain=job;
   return job;
 }
-async function reconcile(userId) {
+async function reconcile(userId,reschedule=false) {
   if (Platform.OS === 'web') return { available: false, scheduled: 0 };
   // Only authenticated owner; read successful server state before touching the local queue.
   const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -48,11 +48,11 @@ async function reconcile(userId) {
     await AsyncStorage.setItem(migratedKey,'1');
   }
   const available = await notificationPermission();
-  if (available && Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health',{name:'Rappels santé',importance:Notifications.AndroidImportance.HIGH});
+  if (available && Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health',{name:'Rappels santé',importance:Notifications.AndroidImportance.HIGH,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE});
   const names = new Map(animals.map(a=>[a.id,a.name]));
   const plan = available ? notificationPlan(rows.map(r=>({...r,animal_name:names.get(r.animal_id)}))) : [];
   const existing = await Notifications.getAllScheduledNotificationsAsync();
-  const diff = reconcilePlan(plan,existing,userId);
+  const diff = reschedule ? {cancel:existing.map(item=>item.identifier),schedule:plan} : reconcilePlan(plan,existing,userId);
   for(const id of diff.cancel)await Notifications.cancelScheduledNotificationAsync(id);
   for (const item of diff.schedule) {
     await Notifications.scheduleNotificationAsync({
@@ -63,8 +63,8 @@ async function reconcile(userId) {
   }
   return { available, scheduled:plan.length };
 }
-export function syncHealthNotifications(userId) {
-  const job = chain.catch(()=>{}).then(()=>reconcile(userId));
+export function syncHealthNotifications(userId,{reschedule=false}={}) {
+  const job = chain.catch(()=>{}).then(()=>reconcile(userId,reschedule));
   chain = job;
   return job;
 }
