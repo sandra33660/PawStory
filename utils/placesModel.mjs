@@ -25,7 +25,7 @@ export function normalizeMapTerm(value){
  const t=clean(value);if(!t||t.length>160)throw Error('Saisissez une ville ou un lieu (160 caractères maximum).');return t;
 }
 export const radiusChoices=Object.freeze([5,10,25,50,100]);
-export const defaultRadiusKm=10;
+export const defaultRadiusKm=25;
 export function validateRadiusKm(radius){
  const value=Number(radius);if(!radiusChoices.includes(value))throw Error('Rayon invalide.');return value;
 }
