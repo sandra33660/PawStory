@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, ActivityIndicator, AppState } from 'react-native';
+import { View, ActivityIndicator, AppState, Linking } from 'react-native';
 import { Text } from './components/Typography';
 import FontGate from './components/FontGate';
 import AppFrame from './components/AppFrame';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, supabaseConfigError } from './lib/supabase';
+import {authStorage} from './lib/nativeAuthStorage';
+import {parseAuthCallback,recoveryMarker} from './lib/authLinks.mjs';
+import ResetPassword from './screens/ResetPassword';
 import { AnimalProvider, AnimalSwitcher, useAnimals } from './lib/AnimalContext';
 import { syncHealthNotifications, clearAllHealthNotifications } from './utils/notifications';
 import Onboarding from './screens/Onboarding';
@@ -51,30 +54,57 @@ function PawStoryApp() {
   const [mode,setMode]=useState('signup');
   const [session,setSession]=useState(null);
   const [loading,setLoading]=useState(true);
+  const [linkChecking,setLinkChecking]=useState(false),[recoveryPending,setRecoveryPending]=useState(false),[linkError,setLinkError]=useState('');
   useEffect(()=>{
     if(supabaseConfigError){setLoading(false);return;}
-    let mounted=true;
+    let mounted=true,initialising=true,queuedLink=null,linkQueue=Promise.resolve();const handled=new Set();
+    async function handleLink(raw){
+      if(!raw||handled.has(raw))return;
+      let parsed;
+      try{parsed=parseAuthCallback(raw);}catch(e){if(mounted)setLinkError(e.message);return;}
+      if(!parsed)return;
+      handled.add(raw);if(mounted){setLinkChecking(true);setLinkError('');}
+      let previousRecovery=false;
+      try{
+        previousRecovery=await authStorage?.getItem(recoveryMarker)==='1';
+        if(parsed.recovery){await authStorage?.setItem(recoveryMarker,'1');if(mounted)setRecoveryPending(true);}
+        const {data,error}=await supabase.auth.exchangeCodeForSession(parsed.code);
+        if(error||!data.session)throw Error('Lien expiré ou non valide. Demandez un nouveau message sur cet appareil.');
+        if(mounted)setSession(data.session);
+        if(!parsed.recovery){await authStorage?.removeItem(recoveryMarker);if(mounted)setRecoveryPending(false);}
+      }catch(e){
+        if(parsed.recovery&&!previousRecovery){await authStorage?.removeItem(recoveryMarker).catch(()=>{});if(mounted)setRecoveryPending(false);}
+        if(mounted){setLinkError('Lien expiré, déjà utilisé ou ouvert sur un autre appareil. Demandez un nouveau message.');setScreen('welcome');}
+      }finally{if(mounted)setLinkChecking(false);}
+    }
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
+      if(!mounted)return;
+      setSession(s);
+      if(event==='PASSWORD_RECOVERY')setRecoveryPending(true);
+      if(event==='SIGNED_OUT'){setRecoveryPending(false);setScreen('welcome');clearAllHealthNotifications().catch(()=>{});}
+    });
+    const enqueue=raw=>{linkQueue=linkQueue.catch(()=>{}).then(()=>handleLink(raw));return linkQueue;};
+    const linkSub=Linking.addEventListener('url',event=>{if(initialising)queuedLink=event.url;else enqueue(event.url);});
     async function init(){
       try {
         const {data,error}=await supabase.auth.getSession();
-        if(error) throw error;
+        if(error)throw error;
         if(!mounted)return;
         setSession(data.session);
-        if(!data.session && await AsyncStorage.getItem('onboarding_seen'))setScreen('welcome');
-      } catch(e){if(mounted)setScreen('welcome');}
-      finally {if(mounted)setLoading(false);}
+        const pending=await authStorage?.getItem(recoveryMarker);
+        if(data.session&&pending==='1')setRecoveryPending(true);
+        if(!data.session){if(pending)await authStorage?.removeItem(recoveryMarker);if(await AsyncStorage.getItem('onboarding_seen'))setScreen('welcome');}
+        const initialUrl=await Linking.getInitialURL();initialising=false;
+        await enqueue(initialUrl);if(queuedLink)await enqueue(queuedLink);
+      }catch(e){if(mounted)setScreen('welcome');}
+      finally{initialising=false;if(mounted)setLoading(false);}
     }
     init();
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
-      setSession(s);
-      // Signed-out only, not the initial empty session (keep onboarding for new users).
-      if(event==='SIGNED_OUT') {setScreen('welcome');clearAllHealthNotifications().catch(()=>{});}
-    });
-    return ()=>{mounted=false;subscription.unsubscribe();};
+    return ()=>{mounted=false;subscription.unsubscribe();linkSub.remove();};
   },[]);
   const userId=session?.user.id;
   useEffect(()=>{
-    if(!userId)return;
+    if(!userId||recoveryPending||linkChecking)return;
     const sync=()=>syncHealthNotifications(userId).catch(()=>{});
     supabase.auth.startAutoRefresh();sync();
     const sub=AppState.addEventListener('change',state=>{
@@ -82,9 +112,11 @@ function PawStoryApp() {
       else supabase.auth.stopAutoRefresh();
     });
     return ()=>{sub.remove();supabase.auth.stopAutoRefresh();};
-  },[userId]);
+  },[userId,recoveryPending,linkChecking]);
   if(supabaseConfigError) return <View style={{flex:1,padding:24,justifyContent:'center',backgroundColor:colors.background}}><Text style={{color:colors.textDark}}>{supabaseConfigError}</Text></View>;
-  if(loading) return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:colors.background}}><ActivityIndicator size="large" color={colors.primary}/></View>;
+  if(loading||linkChecking) return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:colors.background}}><ActivityIndicator size="large" color={colors.primary}/></View>;
+  if(recoveryPending&&userId)return <ResetPassword onFinish={()=>{setRecoveryPending(false);setSession(null);setScreen('welcome');}}/>;
+  if(linkError)return <View style={{flex:1,padding:24,justifyContent:'center',backgroundColor:colors.background}}><Text accessibilityRole="alert" style={{color:colors.urgent,marginBottom:16}}>{linkError}</Text><Text accessibilityRole="button" onPress={()=>setLinkError('')} style={{color:colors.primary,fontWeight:'600',padding:12}}>Revenir à PawStory</Text></View>;
   if(userId) return <AnimalProvider key={userId} userId={userId}><Main onLogout={()=>{setSession(null);setScreen('welcome');}}/></AnimalProvider>;
   if(screen==='onboarding') return <Onboarding onFinish={m=>{if(m){setMode(m);setScreen('auth');}else setScreen('welcome');}}/>;
   if(screen==='welcome') return <Welcome onChoice={m=>{setMode(m);setScreen('auth');}} onBack={()=>setScreen('onboarding')}/>;

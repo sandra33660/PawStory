@@ -17,7 +17,9 @@ async function account(alias,signup=false){
 const mode=process.argv[2];
 if(mode==='seed'){
  for(const alias of ['a','b']){
-  const {c,user}=await account(alias,true);
+  const admin=createClient(url,process.env.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}}); 
+  ok(await admin.auth.admin.createUser({email:'android-'+alias+'@example.com',password,email_confirm:true}),'create confirmed synthetic user');
+  const {c,user}=await account(alias);
   ok(await c.from('animals').insert({user_id:user.id,name:'Animal staging '+alias.toUpperCase(),species:'Chien',weight:10}).select().single(),'seed animal');
  }
  const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRhkAAAAASUVORK5CYII=','base64');

@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           STAGE="$RUNNER_TEMP/pawstory-staging"
-          bash tests/staging/prepare-local.sh "$STAGE"
+          STAGING_CONFIRM_EMAIL=1 bash tests/staging/prepare-local.sh "$STAGE"
           supabase start --workdir "$STAGE" -x studio,imgproxy,realtime,logflare,vector,supavisor >"$RUNNER_TEMP/supabase-start.log" 2>&1 || { tail -100 "$RUNNER_TEMP/supabase-start.log"; exit 1; }
           supabase status --workdir "$STAGE" -o env >"$RUNNER_TEMP/supabase-status.env"
       - name: Build staging-only APK with exact app code and loopback API
@@ -54,6 +54,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name=|targetSdkVersion:" | tee "$RUNNER_TEMP/staging-evidence/package.txt"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK" > "$RUNNER_TEMP/staging-evidence/zipalign.txt" || echo 'APK 16KB alignment requires review'
+          python3 tests/staging/check-apk-elf.py "$APK" | tee "$RUNNER_TEMP/staging-evidence/elf-alignment.txt"
           echo "STAGING_APK=$PWD/$APK" >> "$GITHUB_ENV"
       - name: Seed two synthetic client accounts and media
         shell: bash
@@ -73,7 +74,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash -c 'set -a; source "$RUNNER_TEMP/supabase-status.env"; set +a; export STAGING_EVIDENCE_DIR="$RUNNER_TEMP/staging-evidence"; bash tests/staging/android-smoke.sh'
+          script: bash -c 'set -a; source "$RUNNER_TEMP/supabase-status.env"; set +a; export STAGING_EVIDENCE_DIR="$RUNNER_TEMP/staging-evidence"; bash tests/staging/android-secure-smoke.sh'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

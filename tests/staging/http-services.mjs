@@ -92,6 +92,8 @@ for(const [bucket,path,data,type] of [['photos',b.photoPath,png,'image/png'],['h
  check(!!ok(await b.c.storage.from(bucket).download(path),'B file after forbidden removal'),'foreign file preserved '+bucket);
 }
 rejected(await a.c.storage.from('health-documents').upload(a.id+'/'+b.animal.id+'/cross.pdf',pdf,{contentType:'application/pdf'}),'cross animal document object denied');
+rejected(await a.c.storage.from('photos').upload(a.id+'/bad.txt',Buffer.from('not image'),{contentType:'text/plain'}),'invalid photo MIME denied');
+rejected(await a.c.storage.from('photos').upload(a.id+'/oversize.png',Buffer.alloc(10*1024*1024+1),{contentType:'image/png'}),'oversize photo rejected');
 rejected(await a.c.storage.from('health-documents').upload(a.id+'/'+a.animal.id+'/bad.txt',Buffer.from('not pdf'),{contentType:'text/plain'}),'invalid MIME denied');
 rejected(await a.c.from('health_documents').insert({animal_id:a.animal.id,title:'Cross',kind:'Ordonnance',storage_path:b.docPath,file_name:'cross.pdf',mime_type:'application/pdf',byte_size:pdf.length}).select(),'wrong owner document path rejected');
 absent(await a.c.from('health_documents').select('*').eq('id',b.doc.id),'cross document metadata denied');

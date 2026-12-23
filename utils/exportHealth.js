@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
+import {withTemporaryFile} from './tempFile.mjs';
 import { buildHealthPdf } from './healthPdf.mjs';
 export async function exportHealth(animal,reminders,events,weights) {
   const pdf=buildHealthPdf(animal,reminders,events,weights);
@@ -10,7 +11,8 @@ export async function exportHealth(animal,reminders,events,weights) {
   }
   if (!(await Sharing.isAvailableAsync())) throw new Error('Partage non disponible sur cet appareil.');
   const uri=FileSystem.cacheDirectory+'pawstory-carnet-'+Date.now()+'.pdf';
-  await FileSystem.writeAsStringAsync(uri,pdf,{encoding:FileSystem.EncodingType.UTF8});
-  try { await Sharing.shareAsync(uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf',dialogTitle:'Carnet santé PawStory'}); }
-  finally { await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>{}); }
+  await withTemporaryFile(uri,path=>FileSystem.deleteAsync(path,{idempotent:true}),async path=>{
+    await FileSystem.writeAsStringAsync(path,pdf,{encoding:FileSystem.EncodingType.UTF8});
+    await Sharing.shareAsync(path,{mimeType:'application/pdf',UTI:'com.adobe.pdf',dialogTitle:'Carnet santé PawStory'});
+  });
 }

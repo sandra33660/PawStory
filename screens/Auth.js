@@ -3,11 +3,13 @@ import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon'
 import { View, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import { supabase } from '../lib/supabase';
+import {ensurePkceCrypto} from '../lib/nativeAuthStorage';
+import {authConfirmRedirect,authRecoveryRedirect} from '../lib/authLinks.mjs';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
  
 export default function Auth({ mode, onSuccess, onBack }) {
-  const [emailSent, setEmailSent] = useState(false);
+  const [emailSent, setEmailSent] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -19,9 +21,11 @@ export default function Auth({ mode, onSuccess, onBack }) {
     setError('');
     try {
       if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email: email.trim(), password });
-        if (!error) { setEmailSent(true); setLoading(false); return; }
-        if (error) throw error;
+        if(password.length<10)throw Error('Choisissez un mot de passe de 10 caractères minimum.');
+        ensurePkceCrypto();
+        const { data,error } = await supabase.auth.signUp({ email: email.trim(), password,options:{emailRedirectTo:authConfirmRedirect} });
+        if(error)throw error;
+        if(!data.session){setEmailSent('signup');setLoading(false);return;}
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
@@ -33,12 +37,16 @@ export default function Auth({ mode, onSuccess, onBack }) {
     setLoading(false);
   };
  
+  const requestRecovery=async()=>{
+    const address=email.trim();if(!address){setError('Saisissez votre adresse email.');return;}
+    setLoading(true);setError('');try{ensurePkceCrypto();const {error}=await supabase.auth.resetPasswordForEmail(address,{redirectTo:authRecoveryRedirect});if(error)throw error;setEmailSent('recovery');}catch(e){setError('Envoi non confirmé. Réessayez dans quelques instants.');}finally{setLoading(false);}
+  };
   if (emailSent) return (
     <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={[globalStyles.center,{flexGrow:1}]}>
       <Emblem name="mail"/>
       <Text style={{ fontSize: 22, color: colors.textDark, marginBottom: 12, textAlign: 'center' }}>Vérifiez votre email !</Text>
       <Text style={{ fontSize: 15, color: colors.textMedium, textAlign: 'center', lineHeight: 24, marginBottom: 32 }}>
-        Un lien de confirmation a été envoyé. Cliquez dessus pour activer votre compte.
+        {emailSent==='recovery'?"Si cette adresse possède un compte, un lien de récupération a été demandé. Ouvrez-le sur cet appareil pour choisir un nouveau mot de passe.":"Vérifiez votre email et ouvrez le lien de confirmation sur cet appareil pour activer votre compte."}
       </Text>
       <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.primary, width: '80%' }]} onPress={() => onBack()}>
         <Text style={globalStyles.btnText}>← Retour à la connexion</Text>
@@ -73,6 +81,7 @@ export default function Auth({ mode, onSuccess, onBack }) {
           <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.primary }]} onPress={handleAuth} disabled={loading}>
             {loading ? <ActivityIndicator color="white" /> : <Text style={globalStyles.btnText}>{mode === 'signup' ? 'Créer mon compte' : 'Se connecter'}</Text>}
           </TouchableOpacity>
+          {mode==='login'?<TouchableOpacity accessibilityRole="button" onPress={requestRecovery} disabled={loading} style={{padding:12}}><Text style={{color:colors.primary,fontWeight:'600'}}>Mot de passe oublié ?</Text></TouchableOpacity>:null}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
