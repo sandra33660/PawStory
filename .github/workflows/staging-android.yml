@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           STAGE="$RUNNER_TEMP/pawstory-staging"
-          STAGING_CONFIRM_EMAIL=1 bash tests/staging/prepare-local.sh "$STAGE"
+          bash tests/staging/prepare-local.sh "$STAGE"
           supabase start --workdir "$STAGE" -x studio,imgproxy,realtime,logflare,vector,supavisor >"$RUNNER_TEMP/supabase-start.log" 2>&1 || { tail -100 "$RUNNER_TEMP/supabase-start.log"; exit 1; }
           supabase status --workdir "$STAGE" -o env >"$RUNNER_TEMP/supabase-status.env"
       - name: Build staging-only APK with exact app code and loopback API
@@ -74,7 +74,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash -c 'set -a; source "$RUNNER_TEMP/supabase-status.env"; set +a; export STAGING_EVIDENCE_DIR="$RUNNER_TEMP/staging-evidence"; bash tests/staging/android-secure-smoke.sh'
+          script: bash -c 'set -a; source "$RUNNER_TEMP/supabase-status.env"; set +a; export STAGING_EVIDENCE_DIR="$RUNNER_TEMP/staging-evidence"; bash tests/staging/android-care-smoke.sh'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

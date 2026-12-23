@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
-import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform, Linking } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
@@ -43,11 +43,11 @@ export default function Health({onEmergency}) {
     load(animal.id).then(rows=>{if(active)apply(rows);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[animal?.id,careActive]);
-  async function sync(reminderId) {
+  async function sync(reminderId,reschedule=false) {
     try {
       if(reminderId)await cancelReminderNotifications(reminderId);
-      const result=await syncHealthNotifications(userId);
-      setNotice(result.available?'Notifications locales actualisées (les prochaines échéances).':'Notifications désactivées. Les rappels restent dans le carnet.');
+      const result=await syncHealthNotifications(userId,{reschedule});
+      setNotice(result.available?`${result.scheduled} notification(s) locale(s) programmée(s). L'heure peut varier selon le système.`:'Notifications désactivées. Les rappels restent dans le carnet.');
     } catch(e){setNotice('Rappel enregistré, mais notifications non vérifiées : '+e.message);}
   }
   function openForm(r){setError('');setForm(r?{id:r.id,title:r.title,type:r.type,due:r.due_date?new Date(r.due_date):null,repeat:r.repeat_every_days?.toString()||''}:defaultForm());}
@@ -106,7 +106,11 @@ export default function Health({onEmergency}) {
       <Text style={globalStyles.sectionTitle}>RÉPÉTER TOUS LES … JOURS</Text>{field(form.repeat,v=>setForm(f=>({...f,repeat:v})),'Ex : 1, 7, 90','numeric')}
       {button('Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
     </View>:button('+ Ajouter un rappel',()=>openForm())):null}
-    {careActive?button('Activer / vérifier les notifications',()=>action(async()=>{await requestPermissions();await sync();})):null}
+    {careActive?button('Activer / vérifier les notifications',()=>action(async()=>{await requestPermissions();await sync(null,true);apply(await load());})):null}
+    {careActive&&Platform.OS==='android'&&Number(Platform.Version)>=31?<View style={{marginTop:12,padding:12,borderColor:colors.border,borderWidth:1,borderRadius:12}}>
+      <Text style={{color:colors.textMedium,lineHeight:21}}>Pour les rappels à heure précise, Android demande une autorisation distincte des notifications. Sans elle, les alertes peuvent arriver en retard. Après modification, appuyez sur « Activer / vérifier les notifications ». Ne vous fiez pas uniquement à l'app pour un soin à heure fixe.</Text>
+      <TouchableOpacity accessibilityRole="button" onPress={()=>action(async()=>{try{await Linking.sendIntent('android.settings.REQUEST_SCHEDULE_EXACT_ALARM');}catch{await Linking.openSettings();}})} style={{paddingVertical:12}}><Text style={{fontWeight:'600',color:colors.primary}}>Ouvrir Alarmes et rappels (Android)</Text></TouchableOpacity>
+    </View>:null}
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>RAPPELS</Text>
     {reminders.map(r=><View key={String(r.id)} style={[globalStyles.card,{padding:14,backgroundColor:r.is_done?colors.backgroundDark:colors.card}]}>
       <Text style={{fontWeight:'600',color:colors.textDark}}>{r.title}</Text>
