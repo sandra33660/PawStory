@@ -1,248 +1,134 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Alert } from 'react-native';
-import { supabase } from '../lib/supabase';
-import { requestPermissions, scheduleReminderNotification, cancelNotification } from '../utils/notifications';
+import React,{useEffect,useState} from 'react';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
+import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform, Linking } from 'react-native';
+import { Text, TextInput } from '../components/Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { formatDateFR, toSupabaseDate } from '../utils/dateUtils';
+import { supabase } from '../lib/supabase';
+import { useAnimals } from '../lib/AnimalContext';
+import { requestPermissions,syncHealthNotifications,cancelReminderNotifications } from '../utils/notifications';
+import { normalizeRepeat,nextDue } from '../utils/reminderPlan.mjs';
+import { formatDateFR } from '../utils/dateUtils';
+import HealthDocuments from '../components/HealthDocuments';
+import { canScheduleCare } from '../utils/lifeModel.mjs';
+import { exportHealth } from '../utils/exportHealth';
 import globalStyles from '../styles/global';
-import { colors } from '../constants/colors';
-import BackHeader from '../components/BackHeader';
- 
-const types = ['Vaccin', 'Médicament', 'Vermifuge', 'Anti-puces', 'Rdv véto', 'Autre'];
-const typeIcons = { 'Vaccin': '💉', 'Médicament': '💊', 'Vermifuge': '🐛', 'Anti-puces': '🦟', 'Rdv véto': '🏥', 'Autre': '📋' };
- 
-export default function Health() {
-  const [reminders, setReminders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState('Vaccin');
-  const [dueDate, setDueDate] = useState(null);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState(false);
-  const [dueTime, setDueTime] = useState(null);
-  const [repeat, setRepeat] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState([]);
-  const [animalName, setAnimalName] = useState('votre animal');
- 
-  useEffect(() => { 
-    loadReminders();
-    requestPermissions();
-  }, []);
- 
-  const loadReminders = async () => {
+import {colors} from '../constants/colors';
+
+const types=['Vaccin','Médicament','Vermifuge','Anti-puces','Rdv véto','Autre'];
+const icons={'Vaccin':'💉','Médicament':'💊','Vermifuge':'🐛','Anti-puces':'🦟','Rdv véto':'🏥','Autre':'📋'};
+const defaultForm=()=>({id:null,title:'',type:'Vaccin',due:new Date(Date.now()+3600000),repeat:''});
+const displayDate=value=>value?new Date(value).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Sans date';
+
+export default function Health({onEmergency}) {
+  const {animal,userId,refresh}=useAnimals();
+  const careActive=canScheduleCare(animal);
+  const [reminders,setReminders]=useState([]),[events,setEvents]=useState([]),[weights,setWeights]=useState([]);
+  const [form,setForm]=useState(null),[picker,setPicker]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
+  const [notice,setNotice]=useState(''),[error,setError]=useState(''),[weight,setWeight]=useState('');
+  async function load(id=animal?.id) {
+    if(!id)return;
+    const results=await Promise.all([
+      supabase.from('health_reminders').select('*').eq('animal_id',id).order('due_date',{ascending:true}),
+      supabase.from('health_events').select('*').eq('animal_id',id).order('completed_at',{ascending:false}),
+      supabase.from('weight_entries').select('*').eq('animal_id',id).order('measured_at',{ascending:false})
+    ]);
+    const failed=results.find(r=>r.error); if(failed)throw failed.error;
+    return results.map(r=>r.data || []);
+  }
+  function apply(rows){if(rows){setReminders(rows[0]);setEvents(rows[1]);setWeights(rows[2]);}}
+  useEffect(()=>{
+    let active=true;setForm(null);setPicker(null);setReminders([]);setEvents([]);setWeights([]);setWeight('');setError('');
+    if(!animal)return;
     setLoading(true);
+    load(animal.id).then(rows=>{if(active)apply(rows);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[animal?.id,careActive]);
+  async function sync(reminderId,reschedule=false) {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { data: animals } = await supabase.from('animals').select('id, name').eq('user_id', user.id).limit(1);
-      if (animals && animals.length > 0) {
-        setAnimalName(animals[0].name);
-        const { data } = await supabase.from('health_reminders').select('*').eq('animal_id', animals[0].id).order('due_date', { ascending: true });
-        if (data) setDone(data.filter(r => r.is_done).map(r => r.id));
-        if (data) setReminders(data);
-      }
-    } catch (e) { console.error(e); }
-    setLoading(false);
-  };
- 
-  const handleSave = async () => {
-    if (!title.trim()) return;
-    setSaving(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { data: animals } = await supabase.from('animals').select('id').eq('user_id', user.id).limit(1);
-      if (animals && animals.length > 0) {
-        const newReminder = {
-          animal_id: animals[0].id,
-          title: title.trim(),
-          type,
-          due_date: dueDate ? (() => {
-            const d = new Date(dueDate);
-            if (dueTime) { d.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0); }
-            return d.toISOString();
-          })() : null,
-        };
-        const { data: inserted } = await supabase.from('health_reminders').insert({...newReminder,
-          repeat_every_days: repeat ? parseInt(repeat) : null,
-        }).select();
-        if (inserted && inserted[0]) {
-          const reminderWithTime = { ...inserted[0] };
-          if (dueTime && reminderWithTime.due_date) {
-            const d = new Date(reminderWithTime.due_date);
-            d.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0);
-            reminderWithTime.due_date = d.toISOString();
-          }
-          const notifId = await scheduleReminderNotification(reminderWithTime);
-          if (notifId) {
-            await supabase.from('health_reminders').update({ notification_id: notifId }).eq('id', inserted[0].id);
-          }
-        }
-        setTitle(''); setDueDate(null); setRepeat('');
-        setShowForm(false);
-        loadReminders();
-      }
-    } catch (e) { console.error(e); }
-    setSaving(false);
-  };
- 
-  const toggleDone = async (id) => {
-    const nowDone = !done.includes(id);
-    setDone(prev => nowDone ? [...prev, id] : prev.filter(i => i !== id));
-    await supabase.from('health_reminders').update({ is_done: nowDone }).eq('id', id);
-  };
-  const isUrgent = (due_date) => {
-    if (!due_date) return false;
-    return new Date(due_date) - new Date() < 1000 * 60 * 60 * 24 * 3;
-  };
- 
-  const deleteReminder = async (reminder) => {
-    Alert.alert(
-      'Supprimer ce rappel ?',
-      `"${reminder.title}" sera définitivement supprimé.`,
-      [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Supprimer', style: 'destructive', onPress: async () => {
-          await cancelNotification(reminder.notification_id);
-          await supabase.from('health_reminders').delete().eq('id', reminder.id);
-          setReminders(reminders.filter(r => r.id !== reminder.id));
-        }},
-      ]
-    );
-  };
-
-  if (showForm) return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <BackHeader title="Nouveau rappel" color={colors.health} onBack={() => {
-          setShowForm(false);
-          setTitle('');
-          setDueDate(null);
-          setRepeat('');
-        }} backLabel="✕ Annuler"  />
-      <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 40, backgroundColor: colors.background }}>
-        <Text style={globalStyles.sectionTitle}>TYPE</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
-          {types.map((t) => (
-            <TouchableOpacity key={t} onPress={() => setType(t)}
-              style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: type === t ? colors.health : colors.card, elevation: 2 }}>
-              <Text style={{ color: type === t ? 'white' : colors.textLight, fontWeight: '500' }}>{typeIcons[t]} {t}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
- 
-        <Text style={globalStyles.sectionTitle}>TITRE</Text>
-        <TextInput style={globalStyles.input} placeholder="Ex : Vaccin rage..." placeholderTextColor={colors.textDisabled} value={title} onChangeText={setTitle} />
- 
-        <Text style={globalStyles.sectionTitle}>DATE D'ÉCHÉANCE</Text>
-        <TouchableOpacity style={globalStyles.input} onPress={() => setShowDatePicker(true)}>
-          <Text style={{ color: dueDate ? colors.textDark : colors.textDisabled, fontSize: 15 }}>
-            {dueDate ? formatDateFR(toSupabaseDate(dueDate)) : 'Sélectionner une date...'}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[globalStyles.input, { marginTop: 8 }]} onPress={() => setShowTimePicker(true)}>
-          <Text style={{ color: dueTime ? colors.textDark : colors.textDisabled, fontSize: 15 }}>
-            {dueTime ? `${dueTime.getHours().toString().padStart(2,'0')}:${dueTime.getMinutes().toString().padStart(2,'0')}` : 'Sélectionner une heure...'}
-          </Text>
-        </TouchableOpacity>
-        {showTimePicker && (
-          <DateTimePicker
-            value={dueTime || new Date()}
-            mode="time"
-            display="default"
-            onChange={(event, time) => {
-              setShowTimePicker(false);
-              if (time) setDueTime(time);
-            }}
-          />
-        )}
-
-        {showDatePicker && (
-          <DateTimePicker
-            value={dueDate || new Date()}
-            mode="date"
-            display="default"
-            minimumDate={new Date()}
-            onChange={(event, date) => {
-              setShowDatePicker(false);
-              if (date) setDueDate(date);
-            }}
-          />
-        )}
- 
-        <Text style={globalStyles.sectionTitle}>RÉPÉTER TOUS LES (jours)</Text>
-        <TextInput style={globalStyles.input} placeholder="Ex : 90 pour tous les 3 mois" placeholderTextColor={colors.textDisabled} value={repeat} onChangeText={setRepeat} keyboardType="numeric" />
- 
-        <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.health }]} onPress={handleSave} disabled={saving}>
-          {saving ? <ActivityIndicator color="white" /> : <Text style={globalStyles.btnText}>💊 Enregistrer le rappel</Text>}
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
- 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[globalStyles.header, { backgroundColor: colors.health }]}>
-        <Text style={{ color: 'white', fontSize: 22, fontWeight: '300' }}>Santé de {animalName}</Text>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          {[['À faire', reminders.filter(r => !done.includes(r.id)).length], ['Faits', done.length], ['Total', reminders.length]].map(([label, val], i) => (
-            <View key={i} style={globalStyles.statPill}>
-              <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }}>{val}</Text>
-              <Text style={{ color: colors.whiteAlpha80, fontSize: 11 }}>{label}</Text>
-            </View>
-          ))}
-        </View>
+      if(reminderId)await cancelReminderNotifications(reminderId);
+      const result=await syncHealthNotifications(userId,{reschedule});
+      setNotice(result.available?`${result.scheduled} notification(s) locale(s) programmée(s). L'heure peut varier selon le système.`:'Notifications désactivées. Les rappels restent dans le carnet.');
+    } catch(e){setNotice('Rappel enregistré, mais notifications non vérifiées : '+e.message);}
+  }
+  function openForm(r){setError('');setForm(r?{id:r.id,title:r.title,type:r.type,due:r.due_date?new Date(r.due_date):null,repeat:r.repeat_every_days?.toString()||''}:defaultForm());}
+  async function action(fn){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message || 'Action impossible.');}finally{setBusy(false);}}
+  const save=()=>action(async()=>{
+    if(!careActive)throw Error('Les rappels sont en pause. Réactivez-les depuis le profil.');
+    if(!form.title.trim())throw new Error('Un titre est obligatoire.');
+    const repeat=normalizeRepeat(form.repeat);
+    if(repeat&&!form.due)throw new Error('Une date est obligatoire pour un rappel répété.');
+    if(form.due && !Number.isFinite(form.due.getTime()))throw new Error('Date invalide.');
+    const payload={title:form.title.trim(),type:form.type,due_date:form.due?.toISOString()||null,repeat_every_days:repeat,is_done:false};
+    const result=form.id?await supabase.from('health_reminders').update(payload).eq('id',form.id).eq('animal_id',animal.id).select().single():await supabase.from('health_reminders').insert({...payload,animal_id:animal.id}).select().single();
+    if(result.error)throw result.error;
+    const reminderId=form.id;setForm(null);await sync(reminderId);apply(await load());
+  });
+  const done=r=>action(async()=>{
+    if(!careActive||r.is_done)return;
+    const {error}=await supabase.rpc('complete_health_reminder',{p_reminder_id:String(r.id),p_due_date:r.due_date||null,p_next_due:nextDue(r.due_date,r.repeat_every_days)});
+    if(error)throw error;
+    await sync(r.id);apply(await load());
+  });
+  const remove=r=>Alert.alert('Supprimer ce rappel ?',r.title,[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>action(async()=>{
+    const {error}=await supabase.from('health_reminders').delete().eq('id',r.id).eq('animal_id',animal.id).select().single();
+    if(error)throw error;await sync(r.id);apply(await load());
+  })}]);
+  const saveWeight=()=>action(async()=>{
+    const n=Number(weight.trim().replace(',','.'));
+    if(!Number.isFinite(n)||n<=0)throw new Error('Indiquez un poids positif en kg.');
+    const {error}=await supabase.rpc('record_animal_weight',{p_animal_id:String(animal.id),p_weight:n});
+    if(error)throw error;setWeight('');apply(await load());await refresh(animal.id);
+  });
+  const button=(label,fn)=> <TouchableOpacity style={[globalStyles.btn,{backgroundColor:colors.health,marginTop:10}]} onPress={fn} disabled={busy}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
+  const field=(value,onChangeText,placeholder,keyboardType)=> <TextInput style={globalStyles.input} {...{value,onChangeText,placeholder,keyboardType}} placeholderTextColor={colors.textDisabled}/>;
+  if(!animal)return <View style={globalStyles.center}><Text>Ajoutez d'abord un animal.</Text></View>;
+  return <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
+    <Text accessibilityRole="header" style={globalStyles.screenTitle}>Santé de {animal.name}</Text>
+    {!animal.archived_at?<TouchableOpacity accessibilityRole="button" onPress={onEmergency} style={{padding:12,borderRadius:12,marginTop:8,backgroundColor:"#F6E5DF"}}><Text style={{color:"#8E382D",fontWeight:"600"}}>Trouver une aide vétérinaire / urgence</Text></TouchableOpacity>:null}
+    {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}
+    {notice?<Text style={{color:colors.textMedium,marginVertical:8}}>{notice}</Text>:null}
+    {loading?<ActivityIndicator/>:null}
+    {!careActive?<View style={[globalStyles.card,{padding:14,marginTop:10}]}><Text style={{color:colors.textDark}}>Rappels en pause. L’historique et les documents restent accessibles. Vous pouvez gérer cette préférence depuis la fiche de l’animal.</Text></View>:null}
+    {careActive?(form?<View style={[globalStyles.card,{padding:16}]}>
+      <Text style={globalStyles.sectionTitle}>{form.id?'MODIFIER':'NOUVEAU RAPPEL'}</Text>
+      {field(form.title,v=>setForm(f=>({...f,title:v})),'Ex : Traitement du soir')}
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:10}}>{types.map(t=><TouchableOpacity key={t} accessibilityRole="button" accessibilityState={{selected:form.type===t}} onPress={()=>setForm(f=>({...f,type:t}))} style={{padding:10,minHeight:44,borderRadius:12,backgroundColor:form.type===t?colors.health:colors.background}}><Text style={{color:form.type===t?'white':colors.textDark}}><LineIcon name={iconFor(icons[t])} size={16} color={form.type===t?'white':colors.primary}/> {t}</Text></TouchableOpacity>)}</View>
+      <Text style={globalStyles.sectionTitle}>DATE & HEURE</Text>
+      {Platform.OS==='web'?<TextInput style={globalStyles.input} value={form.due?displayDate(form.due):''} editable={false}/>:null}
+      {Platform.OS==='web'?<Text style={{color:colors.textLight}}>La sélection de date et les notifications sont disponibles dans l'application mobile.</Text>:<>
+      <TouchableOpacity style={globalStyles.input} onPress={()=>setPicker('date')}><Text>{form.due?formatDateFR(form.due):'Choisir la date'}</Text></TouchableOpacity>
+      <TouchableOpacity style={globalStyles.input} onPress={()=>setPicker('time')}><Text>{form.due?form.due.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Choisir l’heure'}</Text></TouchableOpacity>
+      {picker?<DateTimePicker value={form.due||new Date()} mode={picker} onChange={(event,date)=>{
+        const mode=picker;setPicker(null);if(!date||event.type==='dismissed')return;
+        setForm(f=>{const d=new Date(f.due||new Date());if(mode==='date')d.setFullYear(date.getFullYear(),date.getMonth(),date.getDate());else d.setHours(date.getHours(),date.getMinutes(),0,0);return {...f,due:d};});
+      }}/>:null}</>}
+      <TouchableOpacity onPress={()=>setForm(f=>({...f,due:null}))}><Text style={{color:colors.textLight}}>Sans date</Text></TouchableOpacity>
+      <Text style={globalStyles.sectionTitle}>RÉPÉTER TOUS LES … JOURS</Text>{field(form.repeat,v=>setForm(f=>({...f,repeat:v})),'Ex : 1, 7, 90','numeric')}
+      {button('Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
+    </View>:button('+ Ajouter un rappel',()=>openForm())):null}
+    {careActive?button('Activer / vérifier les notifications',()=>action(async()=>{await requestPermissions();await sync(null,true);apply(await load());})):null}
+    {careActive&&Platform.OS==='android'&&Number(Platform.Version)>=31?<View style={{marginTop:12,padding:12,borderColor:colors.border,borderWidth:1,borderRadius:12}}>
+      <Text style={{color:colors.textMedium,lineHeight:21}}>Pour les rappels à heure précise, Android demande une autorisation distincte des notifications. Sans elle, les alertes peuvent arriver en retard. Après modification, appuyez sur « Activer / vérifier les notifications ». Ne vous fiez pas uniquement à l'app pour un soin à heure fixe.</Text>
+      <TouchableOpacity accessibilityRole="button" onPress={()=>action(async()=>{try{await Linking.sendIntent('android.settings.REQUEST_SCHEDULE_EXACT_ALARM');}catch{await Linking.openSettings();}})} style={{paddingVertical:12}}><Text style={{fontWeight:'600',color:colors.primary}}>Ouvrir Alarmes et rappels (Android)</Text></TouchableOpacity>
+    </View>:null}
+    <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>RAPPELS</Text>
+    {reminders.map(r=><View key={String(r.id)} style={[globalStyles.card,{padding:14,backgroundColor:r.is_done?colors.backgroundDark:colors.card}]}>
+      <Text style={{fontWeight:'600',color:colors.textDark}}>{r.title}</Text>
+      <Text>{r.is_done?'✓ Fait':careActive?displayDate(r.due_date):'En pause · '+displayDate(r.due_date)}{r.repeat_every_days?' · Tous les '+r.repeat_every_days+' jours':''}</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:8}}>
+        {careActive&&!r.is_done?<TouchableOpacity disabled={busy} onPress={()=>done(r)}><Text style={{color:colors.health}}>✓ Terminé</Text></TouchableOpacity>:null}
+        {careActive?<TouchableOpacity disabled={busy} onPress={()=>openForm(r)}><Text style={{color:colors.primary}}>Modifier</Text></TouchableOpacity>:null}
+        <TouchableOpacity disabled={busy} onPress={()=>remove(r)}><Text style={{color:colors.urgent}}>Supprimer</Text></TouchableOpacity>
       </View>
- 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 20 }}>
-        {loading ? (
-          <ActivityIndicator size="large" color={colors.health} style={{ marginTop: 40 }} />
-        ) : reminders.length === 0 ? (
-          <View style={{ alignItems: 'center', marginTop: 60 }}>
-            <Text style={{ fontSize: 60, marginBottom: 16 }}>💊</Text>
-            <Text style={{ fontSize: 18, color: colors.textDark, marginBottom: 8 }}>Aucun rappel</Text>
-            <Text style={{ fontSize: 14, color: colors.textLight, textAlign: 'center' }}>Ajoute les vaccins et médicaments !</Text>
-          </View>
-        ) : reminders.map(r => {
-          const isDone = done.includes(r.id);
-          const urgent = isUrgent(r.due_date);
-          return (
-            <View key={r.id} style={[globalStyles.reminderCard, {
-              borderLeftColor: isDone ? '#C8DBC9' : urgent ? colors.urgent : colors.health,
-              opacity: isDone ? 0.6 : 1,
-              backgroundColor: isDone ? colors.backgroundDark : colors.card,
-            }]}>
-              <Text style={{ fontSize: 26 }}>{typeIcons[r.type] || '💊'}</Text>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={[globalStyles.reminderTitle, { textDecorationLine: isDone ? 'line-through' : 'none' }]}>{r.title}</Text>
-                {r.repeat_every_days && <Text style={{ fontSize: 11, color: colors.textLight }}>🔁 Tous les {r.repeat_every_days} jours</Text>}
-                <Text style={[globalStyles.reminderDate, { color: isDone ? '#C8DBC9' : urgent ? colors.urgent : colors.health }]}>
-                  {isDone ? '✓ Fait' : r.due_date ? formatDateFR(r.due_date) : 'Pas de date'}
-                </Text>
-              </View>
-              {urgent && !isDone && <View style={globalStyles.urgentBadge}><Text style={globalStyles.urgentText}>Urgent</Text></View>}
-              <TouchableOpacity onPress={() => deleteReminder(r)}
-                style={{ marginLeft: 8, padding: 6 }}>
-                <Text style={{ fontSize: 16 }}>🗑️</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => toggleDone(r.id)}
-                style={[globalStyles.checkbox, { borderColor: urgent ? colors.urgent : colors.health, backgroundColor: isDone ? colors.health : 'transparent', marginLeft: 8 }]}>
-                {isDone && <Text style={{ color: 'white' }}>✓</Text>}
-              </TouchableOpacity>
-            </View>
-          );
-        })}
- 
-
-        <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.health, marginTop: 16 }]} onPress={() => {
-          setTitle('');
-          setDueDate(null);
-          setRepeat('');
-          setShowForm(true);
-        }}>
-          <Text style={globalStyles.btnText}>+ Ajouter un rappel</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </View>
-  );
+    </View>)}
+    {!reminders.length&&!loading?<Text>Aucun rappel enregistré.</Text>:null}
+    <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>SUIVI DU POIDS</Text>
+    {!animal.archived_at?<>{field(weight,setWeight,'Poids en kg','decimal-pad')}{button('Enregistrer le poids',saveWeight)}</>:null}
+    {weights.map(w=><View key={String(w.id)} style={[globalStyles.infoCard,{justifyContent:'space-between'}]}><Text>{formatDateFR(w.measured_at)}</Text><Text>{w.weight} kg</Text></View>)}
+    <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>HISTORIQUE DES SOINS</Text>
+    {events.map(e=><View key={String(e.id)} style={globalStyles.infoCard}><Text>{e.title} · {displayDate(e.completed_at)}</Text></View>)}
+    {!events.length?<Text>Les rappels terminés apparaîtront ici.</Text>:null}
+    <HealthDocuments animal={animal} userId={userId}/>
+    {!loading&&!error?button('Exporter le carnet santé PDF',()=>action(()=>exportHealth(animal,reminders,events,weights))):null}
+  </ScrollView>;
 }
- 

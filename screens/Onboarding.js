@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
+import { View, TouchableOpacity, ScrollView } from 'react-native';
+import { Text } from '../components/Typography';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { colors } from '../constants/colors';
 import globalStyles from '../styles/global';
  
 const slides = [
-  { emoji: '🐾', title: 'Bienvenue sur PawStory', subtitle: "L'app qui accompagne toute la vie de votre compagnon", bg: '#F5EFE6', accent: '#C4956A' },
-  { emoji: '📖', title: 'Un journal de vie unique', subtitle: 'Capturez chaque moment précieux', bg: '#EDF2EE', accent: '#7A9E7E' },
-  { emoji: '💊', title: 'Santé sous contrôle', subtitle: 'Rappels vaccins et rendez-vous', bg: '#F5EFE6', accent: '#C4956A' },
-  { emoji: '✨', title: 'Souvenirs du jour', subtitle: 'Revivez les plus beaux moments', bg: '#EDF2EE', accent: '#7A9E7E' },
+  { emoji: '🐾', title: 'Bienvenue sur PawStory', subtitle: "L'app qui accompagne toute la vie de votre compagnon", bg: colors.background, accent: colors.primary },
+  { emoji: '📖', title: 'Un journal de vie unique', subtitle: 'Capturez chaque moment précieux', bg: colors.background, accent: colors.journal },
+  { emoji: '💊', title: 'Santé sous contrôle', subtitle: 'Rappels vaccins et rendez-vous', bg: colors.background, accent: colors.primary },
+  { emoji: '✨', title: 'Souvenirs du jour', subtitle: 'Revivez les plus beaux moments', bg: colors.background, accent: colors.journal },
 ];
  
 export default function Onboarding({ onFinish, startAt = 0 }) {
@@ -25,7 +28,7 @@ export default function Onboarding({ onFinish, startAt = 0 }) {
   };
  
   return (
-    <View style={[globalStyles.center, { backgroundColor: slide.bg }]}>
+    <ScrollView style={{flex:1,backgroundColor:slide.bg}} contentContainerStyle={[globalStyles.center,{flexGrow:1,paddingTop:96}]}>
       {current < slides.length - 1 && (
         <TouchableOpacity
           onPress={handleSkip}
@@ -34,7 +37,7 @@ export default function Onboarding({ onFinish, startAt = 0 }) {
         </TouchableOpacity>
       )}
  
-      <Text style={globalStyles.bigEmoji}>{slide.emoji}</Text>
+      <Emblem name={iconFor(slide.emoji)}/>
       <Text style={globalStyles.title}>{slide.title}</Text>
       <Text style={globalStyles.subtitle}>{slide.subtitle}</Text>
  
@@ -58,7 +61,7 @@ export default function Onboarding({ onFinish, startAt = 0 }) {
           </TouchableOpacity>
         </>
       )}
-    </View>
+    </ScrollView>
   );
 }
  

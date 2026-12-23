@@ -1,0 +1,52 @@
+name: PawStory checks
+on:
+  pull_request:
+  push:
+    branches: ['dot/pawstory-v2']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx expo export --platform android --output-dir dist-ci
+        env:
+          CI: 'true'
+
+  db-schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pawtest
+          POSTGRES_PASSWORD: synthetic-test
+          POSTGRES_DB: pawtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pawtest -d pawtest"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: pawtest
+      PGPASSWORD: synthetic-test
+      PGDATABASE: pawtest
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -v ON_ERROR_STOP=1 -f tests/db/representative-schema.sql
+      - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612220001_pawstory_v2.sql -f supabase/migrations/202612220002_private_documents_and_life.sql -f supabase/migrations/202612220003_private_places.sql
+      - run: psql -v ON_ERROR_STOP=1 -f tests/db/place-categories-before.sql -f supabase/migrations/202612230004_place_boarding_category.sql -f tests/db/place-categories.test.sql
+      - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612230005_photo_storage_limits.sql
+      - run: psql -v ON_ERROR_STOP=1 -f tests/db/policies.test.sql
+      - run: psql -v ON_ERROR_STOP=1 -f tests/db/places.test.sql

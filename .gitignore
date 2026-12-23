@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Local Supabase runtime configuration
+.env
+.env.*
+!.env.example
+dist-ci/
