@@ -82,7 +82,7 @@ export default function Health({onEmergency}) {
   const button=(label,fn)=> <TouchableOpacity style={[globalStyles.btn,{backgroundColor:colors.health,marginTop:10}]} onPress={fn} disabled={busy}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
   const field=(value,onChangeText,placeholder,keyboardType)=> <TextInput style={globalStyles.input} {...{value,onChangeText,placeholder,keyboardType}} placeholderTextColor={colors.textDisabled}/>;
   if(!animal)return <View style={globalStyles.center}><Text>Ajoutez d'abord un animal.</Text></View>;
-  return <ScrollView style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
+  return <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} style={{backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingBottom:40}}>
     <Text accessibilityRole="header" style={globalStyles.screenTitle}>Santé de {animal.name}</Text>
     {!animal.archived_at?<TouchableOpacity accessibilityRole="button" onPress={onEmergency} style={{padding:12,borderRadius:12,marginTop:8,backgroundColor:"#F6E5DF"}}><Text style={{color:"#8E382D",fontWeight:"600"}}>Trouver une aide vétérinaire / urgence</Text></TouchableOpacity>:null}
     {error?<Text accessibilityRole="alert" style={{color:colors.urgent,marginVertical:8}}>{error}</Text>:null}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, ActivityIndicator, AppState } from 'react-native';
 import { Text } from './components/Typography';
 import FontGate from './components/FontGate';
-import { StatusBar } from 'expo-status-bar';
+import AppFrame from './components/AppFrame';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, supabaseConfigError } from './lib/supabase';
 import { AnimalProvider, AnimalSwitcher, useAnimals } from './lib/AnimalContext';
@@ -34,8 +34,7 @@ function Main({onLogout}) {
   if(overlay==='guide') return <PetGuide onBack={()=>setOverlay(null)} onEmergency={()=>setOverlay('emergency')}/>;
   if(overlay==='emergency') return <Emergency onBack={()=>setOverlay(null)}/>;
   if(overlay==='profile') return <Profile onBack={()=>setOverlay(null)} onLogout={onLogout} onPrivacy={()=>setOverlay('privacy')} onLegal={()=>setOverlay('legal')}/>;
-  return <View style={{flex:1,paddingTop:0,backgroundColor:colors.background}}>
-    <StatusBar style="dark"/>
+  return <View style={{flex:1,backgroundColor:colors.background}}>
     <AnimalSwitcher onAdd={()=>{setAdding(true);setTab('animal');}}/>
     <View key={String(selectedId)} style={{flex:1}}>
       {tab==='home' && <Home onProfile={()=>setOverlay('profile')} onGuide={()=>setOverlay('guide')} onEmergency={()=>setOverlay('emergency')} onPlaces={()=>changeTab('places')} onHealth={()=>changeTab('health')} onJournal={()=>changeTab('journal')} onAddAnimal={()=>{setAdding(true);setTab('animal');}}/>}
@@ -92,4 +91,4 @@ function PawStoryApp() {
   return <Auth mode={mode} onSuccess={()=>{}} onBack={()=>setScreen('welcome')}/>;
 }
 
-export default function App(){return <FontGate><PawStoryApp/></FontGate>;}
+export default function App(){return <AppFrame><FontGate><PawStoryApp/></FontGate></AppFrame>;}
