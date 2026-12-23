@@ -21,3 +21,5 @@ Carnet+ embarque Inter et Lora (six fichiers statiques, licences OFL incluses) e
 PawStory Carnet Adapté est une installation séparée qui réserve automatiquement la zone des barres système (gestes ou trois boutons). Elle ne remplace ni n'importe les données des éditions précédentes.
 
 PawStory Carnet Lieux : édition de démonstration indépendante (package com.sandra33.pawstory.beta.carnet.places), distingue hôtels pour voyageurs et pensions d’animaux. Requêtes de carte explicites; résultats et accueil restent à confirmer. N’efface aucune autre édition.
+
+PawStory Carnet Rayon (package com.sandra33.pawstory.beta.carnet.radius) : réglage 5/10/25/50/100 km, centre éphémère, rayon indicatif des recherches externes, distances locales exactes à partir des coordonnées enregistrées. Les exemples proches/éloignés sont entièrement fictifs autour des coordonnées 44.837, -0.579 ; aucun lieu réel n’est recommandé. Aucun enregistrement ou transfert du centre sans action volontaire.

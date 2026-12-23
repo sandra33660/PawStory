@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PKG=com.sandra33.pawstory.beta.carnet.places
+PKG=com.sandra33.pawstory.beta.carnet.radius
 mkdir -p beta-smoke
-trap 'adb logcat -d -t 1500 > beta-smoke/logcat.txt || true' EXIT
-adb install -r dist-beta/PawStory-CarnetLieux.apk
+trap 'adb exec-out screencap -p > beta-smoke/final-screen.png || true; adb logcat -d -t 1500 > beta-smoke/logcat.txt || true' EXIT
+adb install -r dist-beta/PawStory-CarnetRayon.apk
 adb shell svc wifi disable
 adb shell svc data disable
 SIZE="$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')"
@@ -68,96 +68,99 @@ start(){
  wait_seen "DEMO LOCALE"
  sleep 1
 }
+manual_center(){
+ tap "Choisir un centre par coordonnées"
+ tap "Latitude du centre"
+ adb shell input text '44.837'
+ adb shell input keyevent BACK
+ wait_seen "Lieux"
+ tap "Longitude du centre"
+ adb shell input text '-0.579'
+ adb shell input keyevent BACK
+ wait_seen "Lieux"
+ tap "Utiliser ce centre manuel"
+ scroll_find "Centre manuel approximatif"
+}
+deny_location(){
+ local choice=""
+ for i in $(seq 1 20);do
+  dump || true
+  for candidate in "Don't allow" "Don’t allow" "Deny" "Ne pas autoriser";do
+   if [ -n "$(bounds "$candidate")" ];then choice="$candidate";break;fi
+  done
+  [ -n "$choice" ] && break
+  sleep 1
+ done
+ test -n "$choice"
+ read -r l t r b <<<"$(bounds "$choice")"
+ adb exec-out screencap -p > beta-smoke/permission-dialog.png
+ adb shell input tap "$(((l+r)/2))" "$(((t+b)/2))"
+ sleep 1
+}
 start
 tap "Lieux"
 wait_seen "Sorties et lieux"
-tap "Hôtels acceptant les animaux"
-scroll_find "Ville, zone ou lieu de recherche"
+scroll_find "Périmètre de recherche"
+adb exec-out screencap -p > beta-smoke/radius-default.png
+tap "25 km"
+tap "Utiliser ma position actuelle (approximative)"
+deny_location
+go_top
+scroll_find "Position non autorisée"
+adb exec-out screencap -p > beta-smoke/permission-denied.png
 tap "Ville, zone ou lieu de recherche"
 adb shell input text 'Bordeaux'
-wait_seen "Bordeaux"
 adb shell input keyevent BACK
 wait_seen "Lieux"
-scroll_find "Recherche Google Maps : hôtel pour voyageurs acceptant les animaux de compagnie Bordeaux"
-adb exec-out screencap -p > beta-smoke/hotel-query.png
-cp beta-smoke/ui.xml beta-smoke/hotel-query.xml
-go_top
-tap "Pensions / garde d’animaux"
-scroll_find "Recherche Google Maps : pension pour animaux garde chiens chats hôtel animalier Bordeaux"
-adb exec-out screencap -p > beta-smoke/boarding-query.png
-cp beta-smoke/ui.xml beta-smoke/boarding-query.xml
-go_top
-tap "Restaurants acceptant les animaux"
-scroll_find "Recherche Google Maps : restaurant acceptant les animaux de compagnie Bordeaux"
-adb exec-out screencap -p > beta-smoke/restaurant-query.png
-go_top
-tap "Locations de vacances acceptant les animaux"
-scroll_find "Recherche Google Maps : location de vacances pour voyageurs acceptant les animaux de compagnie Bordeaux"
-adb exec-out screencap -p > beta-smoke/rental-query.png
-# Verify actual Android VIEW intent from the UI; the emulator is offline,
-# so we deliberately do not pretend to fetch or guarantee provider results.
-go_top
-tap "Hôtels acceptant les animaux"
+scroll_find "Recherche Google Maps : parc chiens dans un rayon de 25 km autour de Bordeaux"
+adb exec-out screencap -p > beta-smoke/city-fallback.png
+manual_center
+scroll_find "Recherche Google Maps : parc chiens dans un rayon de 25 km autour de 44.837, -0.579"
+adb exec-out screencap -p > beta-smoke/manual-radius.png
+tap "10 km"
+scroll_find "Recherche Google Maps : parc chiens dans un rayon de 10 km autour de 44.837, -0.579"
+adb exec-out screencap -p > beta-smoke/google-query-10km.png
 scroll_find "Chercher des pistes dans Google Maps"
 adb logcat -c
 tap "Chercher des pistes dans Google Maps"
 sleep 3
 adb logcat -d -s ActivityTaskManager > beta-smoke/google-intent.txt
-adb shell dumpsys activity activities > beta-smoke/google-activity.txt
 grep -F 'android.intent.action.VIEW' beta-smoke/google-intent.txt
 grep -F 'www.google.com' beta-smoke/google-intent.txt
-adb exec-out screencap -p > beta-smoke/google-opened.png
-adb shell am start -n "$PKG/.MainActivity"
-wait_seen "DEMO LOCALE"
-wait_seen "Lieux"
-# React Native stays active on return; if the phone recreated the activity,
-# use the same visible button and type the synthetic locality again.
+start
 tap "Lieux"
-go_top
-tap "Pensions / garde d’animaux"
-scroll_find "Ville, zone ou lieu de recherche"
-dump
-if [ -z "$(bounds "Bordeaux")" ];then
- tap "Ville, zone ou lieu de recherche"
- adb shell input text 'Bordeaux'
- adb shell input keyevent BACK
-fi
-scroll_find "Ouvrir la localité sur OpenStreetMap (sans filtre)"
+scroll_find "Sans coordonnées"
+adb exec-out screencap -p > beta-smoke/center-not-persisted.png
+manual_center
+tap "50 km"
+scroll_find "Ouvrir la zone sur OpenStreetMap"
+adb exec-out screencap -p > beta-smoke/osm-zone-50.png
 adb logcat -c
-tap "Ouvrir la localité sur OpenStreetMap (sans filtre)"
+tap "Ouvrir la zone sur OpenStreetMap"
 sleep 3
 adb logcat -d -s ActivityTaskManager > beta-smoke/osm-intent.txt
-adb shell dumpsys activity activities > beta-smoke/osm-activity.txt
 grep -F 'android.intent.action.VIEW' beta-smoke/osm-intent.txt
 grep -F 'www.openstreetmap.org' beta-smoke/osm-intent.txt
-adb exec-out screencap -p > beta-smoke/osm-opened.png
-adb shell am start -n "$PKG/.MainActivity"
-wait_seen "DEMO LOCALE"
-wait_seen "Lieux"
-tap "Lieux"
-go_top
-tap "Pensions / garde d’animaux"
-scroll_find "Ville, zone ou lieu de recherche"
-dump
-if [ -z "$(bounds "Bordeaux")" ];then
- tap "Ville, zone ou lieu de recherche"
- adb shell input text 'Bordeaux'
- adb shell input keyevent BACK
-fi
-tap "Noter moi-même un lieu à vérifier"
-scroll_find "NOUVEAU LIEU"
-tap "Nom du lieu"
-adb shell input text 'Pension%sdemo%sCI'
-adb shell input keyevent BACK
-scroll_find "Enregistrer ce lieu privé"
-tap "Enregistrer ce lieu privé"
-scroll_find "Pension demo CI"
-adb exec-out screencap -p > beta-smoke/boarding-saved.png
 start
 tap "Lieux"
 tap "Mes lieux"
-scroll_find "Pension demo CI"
-adb exec-out screencap -p > beta-smoke/boarding-persisted.png
-scroll_find "Lieu de démonstration (fictif)"
-adb exec-out screencap -p > beta-smoke/previous-place-preserved.png
-echo 'Four distinct visible queries checked, Google Maps and OSM Android VIEW intents sent offline, boarding saved and persisted, previous example preserved.' | tee beta-smoke/result.txt
+manual_center
+tap "Filtrer les lieux dans un rayon de 10 km"
+scroll_find "1 trouvé(s) · 1 hors périmètre"
+adb exec-out screencap -p > beta-smoke/filter-10-count.png
+scroll_find "Lieu démo proche (fictif)"
+adb exec-out screencap -p > beta-smoke/filter-10-near.png
+scroll_find "Distance inconnue"
+adb exec-out screencap -p > beta-smoke/filter-unknown.png
+go_top
+tap "25 km"
+scroll_find "2 trouvé(s) · 0 hors périmètre"
+adb exec-out screencap -p > beta-smoke/filter-25-count.png
+scroll_find "Lieu démo éloigné (fictif)"
+adb exec-out screencap -p > beta-smoke/filter-25-far.png
+# Clear the center: the filter must reset without deleting any private rows.
+go_top
+tap "Effacer le centre"
+scroll_find "Lieu démo éloigné (fictif)"
+adb exec-out screencap -p > beta-smoke/filter-cleared.png
+echo 'Radius selected; real permission denial and manual town/coordinates fallback; exact Google/OSM Android VIEW launch; local near/far/unknown filter recomputed at 10/25 km; centre not persisted and clearing preserves places.' | tee beta-smoke/result.txt

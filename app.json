@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "PawStory Carnet Lieux",
-    "slug": "pawstory-carnet-places-local",
+    "name": "PawStory Carnet Rayon",
+    "slug": "pawstory-carnet-rayon-local",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -24,7 +24,7 @@
       "permissions": [
         "android.permission.VIBRATE"
       ],
-      "package": "com.sandra33.pawstory.beta.carnet.places",
+      "package": "com.sandra33.pawstory.beta.carnet.radius",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE_LOCATION",

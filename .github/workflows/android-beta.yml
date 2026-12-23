@@ -1,7 +1,7 @@
-name: PawStory Carnet Lieux (hôtels et pensions)
+name: PawStory Carnet Rayon (périmètre)
 on:
   push:
-    branches: ['dot/pawstory-beta-carnet-places']
+    branches: ['dot/pawstory-beta-carnet-radius']
 permissions:
   contents: read
 jobs:
@@ -49,7 +49,7 @@ jobs:
           SDK_BIN="$ANDROID_HOME/build-tools/36.0.0"
           INPUT="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print | head -n 1)"
           test -s "$INPUT"
-          OUTPUT=dist-beta/PawStory-CarnetLieux.apk
+          OUTPUT=dist-beta/PawStory-CarnetRayon.apk
           if "$SDK_BIN/apksigner" verify "$INPUT"; then
             cp "$INPUT" "$OUTPUT"
           else
@@ -59,8 +59,8 @@ jobs:
           fi
           "$SDK_BIN/apksigner" verify --verbose --print-certs "$OUTPUT" | tee dist-beta/verification.txt
           "$SDK_BIN/aapt" dump badging "$OUTPUT" | tee -a dist-beta/verification.txt
-          grep -F "package: name='com.sandra33.pawstory.beta.carnet.places'" dist-beta/verification.txt
-          grep -F "application-label:'PawStory Carnet Lieux'" dist-beta/verification.txt
+          grep -F "package: name='com.sandra33.pawstory.beta.carnet.radius'" dist-beta/verification.txt
+          grep -F "application-label:'PawStory Carnet Rayon'" dist-beta/verification.txt
           grep -F "'arm64-v8a'" dist-beta/verification.txt
           grep -F "'x86_64'" dist-beta/verification.txt
           unzip -p "$OUTPUT" assets/index.android.bundle > /tmp/pawstory-js-bundle
@@ -72,11 +72,11 @@ jobs:
           python3 scripts/verify-beta-manifest.py /tmp/pawstory-manifest.xml | tee -a dist-beta/verification.txt
           python3 scripts/verify-font-apk.py "$OUTPUT" | tee -a dist-beta/verification.txt
           cp assets/fonts/*-OFL.txt dist-beta/
-          (cd dist-beta && sha256sum PawStory-CarnetLieux.apk > SHA256.txt)
+          (cd dist-beta && sha256sum PawStory-CarnetRayon.apk > SHA256.txt)
       - name: Upload beta APK (not a release)
         uses: actions/upload-artifact@v4
         with:
-          name: PawStory-CarnetLieux-Android
+          name: PawStory-CarnetRayon-Android
           path: dist-beta/
           if-no-files-found: error
           retention-days: 14
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: PawStory-CarnetLieux-Android
+          name: PawStory-CarnetRayon-Android
           path: dist-beta
       - uses: actions/setup-java@v4
         with:
@@ -117,7 +117,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PawStory-CarnetLieux-smoke-evidence
+          name: PawStory-CarnetRayon-smoke-evidence
           path: beta-smoke/
           if-no-files-found: ignore
           retention-days: 14

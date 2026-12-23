@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {radiusChoices,defaultRadiusKm,validateRadiusKm,mapSearchTerms,searchMapUrl,osmAreaUrl,haversineKm,splitPlacesByRadius} from '../utils/placesModel.mjs';
+import {capturePointWithLocation} from '../utils/locationCapture.mjs';
+const centre={latitude:0,longitude:0};
+test('radius choices default to 10 km and external search remains a preference',()=>{
+ assert.deepEqual(radiusChoices,[5,10,25,50,100]);assert.equal(defaultRadiusKm,10);
+ for(const r of radiusChoices)assert.equal(validateRadiusKm(r),r);
+ for(const bad of [0,null,undefined,-10,11,101,'x',Infinity])assert.throws(()=>validateRadiusKm(bad));
+ const point={latitude:44.837,longitude:-0.579};
+ const term=mapSearchTerms('hotel','ignored',{radiusKm:25,center:point});
+ assert.equal(term,'hôtel pour voyageurs acceptant les animaux de compagnie dans un rayon de 25 km autour de 44.837, -0.579');
+ const url=new URL(searchMapUrl('google','hotel','ignored',{radiusKm:25,center:point}));
+ assert.equal(url.host,'www.google.com');assert.equal(url.searchParams.get('query'),term);
+ assert.equal(url.searchParams.size,2);assert.equal(url.searchParams.has('radius'),false);
+ const city=mapSearchTerms('boarding','Saint-Émilion & zone',{radiusKm:5});
+ assert.match(city,/pension.*dans un rayon de 5 km autour de Saint-Émilion & zone/);
+ assert.equal(new URL(searchMapUrl('google','boarding','Saint-Émilion & zone',{radiusKm:5})).searchParams.get('query'),city);
+ assert.equal(new URL(searchMapUrl('osm','hotel','Bordeaux',{radiusKm:10})).searchParams.get('query'),'Bordeaux');
+ assert.throws(()=>searchMapUrl('google','park','',{radiusKm:10}));
+});
+test('OSM approximate viewport zoom changes with requested radius, no external result filter',()=>{
+ const p={latitude:44.837,longitude:-0.579};
+ const near=new URL(osmAreaUrl(p,5)),far=new URL(osmAreaUrl(p,100));
+ assert.equal(near.host,'www.openstreetmap.org');assert.equal(near.searchParams.get('mlat'),'44.837');assert.equal(near.searchParams.get('mlon'),'-0.579');
+ assert.ok(Number(near.hash.split('/')[0].split('=')[1])>Number(far.hash.split('/')[0].split('=')[1]));
+ assert.equal(searchMapUrl('osm','hotel','ignored',{radiusKm:25,center:p}),osmAreaUrl(p,25));
+ assert.match(osmAreaUrl({latitude:90,longitude:180},100),/#map=\d+\/85\.0511\/180/);
+ assert.throws(()=>osmAreaUrl({latitude:110,longitude:0},10));
+});
+test('Haversine distances are zero at centre, finite near poles, wrap antimeridian and classify boundaries',()=>{
+ assert.equal(haversineKm(centre,centre),0);
+ assert.ok(Math.abs(haversineKm(centre,{latitude:1,longitude:0})-111.195)<0.02);
+ assert.ok(Math.abs(haversineKm({latitude:0,longitude:179.95},{latitude:0,longitude:-179.95})-11.1195)<0.02);
+ assert.ok(Number.isFinite(haversineKm({latitude:90,longitude:0},{latitude:-90,longitude:180})));
+ const rows=[{id:'far',latitude:0.09,longitude:0},{id:'near-edge',latitude:0.0899,longitude:0},{id:'unknown',latitude:null,longitude:null},{id:'near',latitude:0.001,longitude:0},{id:'bad',latitude:91,longitude:0},{id:'partial',latitude:0,longitude:null}];
+ const result=splitPlacesByRadius(rows,centre,10);
+ assert.deepEqual(result.within.map(x=>x.id),['near','near-edge']);assert.equal(result.outsideCount,1);
+ assert.deepEqual(result.unknown.map(x=>x.id),['unknown','bad','partial']);assert.ok(result.within.every(x=>x.distanceKm<=10));
+ assert.ok(!('distanceKm'in rows[1]));assert.equal(splitPlacesByRadius(rows,centre,25).within.length,3);
+ assert.throws(()=>splitPlacesByRadius(rows,null,10));assert.throws(()=>splitPlacesByRadius(rows,centre,11));
+});
+test('foreground location denial and disabled services do not request GPS; success rounds and timeout rejects',async()=>{
+ let calls=0;
+ const denied={requestForegroundPermissionsAsync:async()=>({status:'denied'}),hasServicesEnabledAsync:async()=>{calls++;return true;},getCurrentPositionAsync:async()=>{calls++;}};
+ await assert.rejects(capturePointWithLocation(denied),/non autorisée/);assert.equal(calls,0);
+ const disabled={...denied,requestForegroundPermissionsAsync:async()=>({status:'granted'}),hasServicesEnabledAsync:async()=>false};
+ await assert.rejects(capturePointWithLocation(disabled),/désactivée/);assert.equal(calls,0);
+ const success={Accuracy:{Balanced:7},requestForegroundPermissionsAsync:async()=>({status:'granted'}),hasServicesEnabledAsync:async()=>true,getCurrentPositionAsync:async opts=>{assert.equal(opts.accuracy,7);calls++;return {coords:{latitude:44.837123,longitude:-0.579456}};}};
+ assert.deepEqual(await capturePointWithLocation(success),{latitude:44.837,longitude:-0.579});assert.equal(calls,1);
+ await assert.rejects(capturePointWithLocation({...success,getCurrentPositionAsync:()=>new Promise(()=>{})},{timeoutMs:5}),/indisponible/);
+});
