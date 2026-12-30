@@ -66,8 +66,8 @@ export default function Home({onProfile,onGuide,onEmergency,onPlaces,onHealth,on
       {animal.archived_at?<View style={[globalStyles.card,{padding:16}]}><Text style={{fontWeight:'600',color:colors.textDark}}>Vos souvenirs restent disponibles, à votre rythme.</Text>{action('Ouvrir le journal',onJournal)}{action('Consulter le carnet et les documents',onHealth)}</View>:<>
       <View style={[globalStyles.card,{padding:16}]}>
         <Text style={globalStyles.cardTitle}>Aujourd'hui · {formatDateFR(today)}</Text>
-        {due.length?list(due):<Text style={{marginTop:10,color:colors.textLight}}>Aucun soin planifié aujourd'hui.</Text>}
-        {next.length?<><Text style={{fontWeight:'600',marginTop:14}}>À venir</Text>{list(next)}</>:null}
+        {error||loading||animalLoading?<Text style={{marginTop:10,color:colors.textMedium}}>Les soins ne sont pas encore vérifiés. Consultez le carnet ou réessayez.</Text>:due.length?list(due):<Text style={{marginTop:10,color:colors.textLight}}>Aucun soin planifié aujourd'hui.</Text>}
+        {!loading&&!error&&next.length?<><Text style={{fontWeight:'600',marginTop:14}}>À venir</Text>{list(next)}</>:null}
         {action('Ouvrir le carnet santé',onHealth)}
       </View>
       {activeMemory?<View style={[globalStyles.card,{padding:16}]}>

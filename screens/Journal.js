@@ -9,7 +9,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import ViewShot,{captureRef} from 'react-native-view-shot';
 import {supabase} from '../lib/supabase';
 import {useAnimals} from '../lib/AnimalContext';
-import {photoPath,signedPhotos,uploadPhoto,removePhotos} from '../lib/photos';
+import {signedPhotos,uploadPhoto,removePhotos} from '../lib/photos';
+import {photoPaths} from '../utils/photoReferences.mjs';
 import CoordinateField from '../components/CoordinateField';
 import {parseCoordinates} from '../utils/placesModel.mjs';
 import {timelineKinds,normalizeEntryKind,groupTimeline,posterThemes} from '../utils/lifeModel.mjs';
@@ -19,7 +20,7 @@ import globalStyles from '../styles/global';
 import {colors} from '../constants/colors';
 
 const emojis=['🐾','🌲','🎂','☀️','🌊','❤️','🏠','✈️','🎉','💊'];
-const pathsOf=e=>[...new Set((e.photo_paths?.length?e.photo_paths:[e.photo_url]).map(photoPath).filter(Boolean))];
+const pathsOf=photoPaths;
 const blank=()=>({id:null,title:'',content:'',emoji:'🐾',entry_date:toSupabaseDate(new Date()),event_kind:'Souvenir',location_label:'',latitude:null,longitude:null,photos:[]});
 function ShareCard({entries,template='classic',theme='cream',includeCaptions=true,animalName}){
  const c=posterThemes[theme]||posterThemes.cream;
@@ -51,7 +52,8 @@ export default function Journal(){
   const [album,setAlbum]=useState(false),[selected,setSelected]=useState([]),[filter,setFilter]=useState(''),[shareRows,setShareRows]=useState([]);
   const [kindFilter,setKindFilter]=useState('Tous'),[ascending,setAscending]=useState(false),[bookPreview,setBookPreview]=useState(false),[includeLocation,setIncludeLocation]=useState(false);
   const [template,setTemplate]=useState('classic'),[theme,setTheme]=useState('cream'),[includeCaptions,setIncludeCaptions]=useState(true),[printMode,setPrintMode]=useState('book');
-  const cardRef=useRef(null);
+  const cardRef=useRef(null),inFlight=useRef(false),mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   async function load(){
     if(!animal)return [];
     const {data,error}=await supabase.from('journal_entries').select('*').eq('animal_id',animal.id).order('entry_date',{ascending:false}).order('id',{ascending:false});
@@ -61,35 +63,37 @@ export default function Journal(){
   useEffect(()=>{let active=true;setLoading(true);setError('');setEntries([]);setForm(null);setSelected([]);
     load().then(rows=>{if(active)setEntries(rows);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return ()=>{active=false;};
   },[animal?.id]);
-  async function action(fn){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message||'Action impossible.');}finally{setBusy(false);}}
-  const addPhotos=async()=>{
+  async function action(fn){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message||'Action impossible.');}finally{inFlight.current=false;setBusy(false);}}
+  const addPhotos=()=>action(async()=>{
     if(!form||form.photos.length>=5)return;
-    const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if(permission.status!=='granted'){setError('Autorisez l’accès aux photos pour continuer.');return;}
     const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsMultipleSelection:true,selectionLimit:5-form.photos.length,quality:0.7});
-    if(!pick.canceled)setForm(f=>({...f,photos:[...f.photos,...pick.assets.map(a=>({uri:a.uri,mimeType:a.mimeType}))].slice(0,5)}));
-  };
+    if(!pick.canceled&&mounted.current)setForm(f=>f?{...f,photos:[...f.photos,...pick.assets.map(a=>({uri:a.uri,mimeType:a.mimeType}))].slice(0,5)}:f);
+  });
   const save=()=>action(async()=>{
     if(!form.title.trim())throw new Error('Un titre est obligatoire.');
     const date=localDate(form.entry_date);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(form.entry_date)||!Number.isFinite(date.getTime())||toSupabaseDate(date)!==form.entry_date||form.entry_date>toSupabaseDate(new Date()))throw new Error('Choisissez une date passée ou aujourd’hui.');
     const prior=form.id?entries.find(e=>e.id===form.id):null;
-    const uploaded=[];let committed=false;
+    const uploaded=[];let mutationStarted=false,committed=false;
     try{
       const paths=[];
       for(const img of form.photos){if(img.path)paths.push(img.path);else{const path=await uploadPhoto(img.uri,userId,img.mimeType);uploaded.push(path);paths.push(path);}}
       const payload={title:form.title.trim(),content:form.content,emoji:form.emoji,entry_date:form.entry_date,photo_url:paths[0]||null,photo_paths:paths,event_kind:normalizeEntryKind(form.event_kind),location_label:form.location_label?.trim().slice(0,120)||null,...parseCoordinates(form.latitude,form.longitude)};
+      if(!mounted.current){if(uploaded.length)await removePhotos(uploaded,userId).catch(()=>{});return;}
+      mutationStarted=true;
       const result=form.id?await supabase.from('journal_entries').update(payload).eq('id',form.id).eq('animal_id',animal.id).select().single():await supabase.from('journal_entries').insert({...payload,animal_id:animal.id}).select().single();
       if(result.error)throw result.error;committed=true;
       setForm(null);setEntries(await load());
-      if(prior)await removePhotos(pathsOf(prior).filter(p=>!paths.includes(p))).catch(()=>setError('Souvenir enregistré, nettoyage des anciennes photos non confirmé.'));
-    }catch(e){if(!committed&&uploaded.length)await removePhotos(uploaded).catch(()=>{});throw e;}
+      if(prior)await removePhotos(pathsOf(prior).filter(p=>!paths.includes(p)),userId).catch(()=>setError('Souvenir enregistré, nettoyage des anciennes photos non confirmé.'));
+    }catch(e){if(!mutationStarted&&uploaded.length)await removePhotos(uploaded,userId).catch(()=>{});
+      if(mutationStarted&&!committed)throw Error('Enregistrement non confirmé. Actualisez le journal avant de réessayer. Les fichiers ne sont pas supprimés au risque de perdre un souvenir.');
+      throw e;}
   });
   const remove=e=>Alert.alert('Supprimer ce souvenir ?',e.title,[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>action(async()=>{
     const result=await supabase.from('journal_entries').delete().eq('id',e.id).eq('animal_id',animal.id).select().single();
     if(result.error)throw result.error;
     setEntries(rows=>rows.filter(r=>r.id!==e.id));setSelected(rows=>rows.filter(id=>id!==e.id));
-    await removePhotos(pathsOf(e)).catch(()=>setError('Souvenir supprimé, nettoyage des photos non confirmé.'));
+    await removePhotos(pathsOf(e),userId).catch(()=>setError('Souvenir supprimé, nettoyage des photos non confirmé.'));
   })}]);
   const prepareShare=rows=>{setError('');if(rows.length>6){setError('Choisissez au plus 6 souvenirs pour une carte. Le livre PDF accepte jusqu’à 20 souvenirs.');return;}setBookPreview(false);setTemplate('classic');setIncludeCaptions(true);setShareRows(rows);};
   const share=()=>action(async()=>{
@@ -103,7 +107,7 @@ export default function Journal(){
     setShareRows([]);
   });
   const button=(label,fn)=> <TouchableOpacity disabled={busy} onPress={fn} style={[globalStyles.btn,{backgroundColor:colors.journal,marginTop:10}]}><Text style={globalStyles.btnText}>{label}</Text></TouchableOpacity>;
-  const edit=e=>setForm({...blank(),...e,content:e.content||'',emoji:e.emoji||'🐾',entry_date:String(e.entry_date).slice(0,10),event_kind:normalizeEntryKind(e.event_kind),location_label:e.location_label||'',photos:[...e.photos]});
+  const edit=e=>setForm({...blank(),...e,content:e.content||'',emoji:e.emoji||'🐾',entry_date:e.entry_date?String(e.entry_date).slice(0,10):'',event_kind:normalizeEntryKind(e.event_kind),location_label:e.location_label||'',photos:[...e.photos]});
   const toggle=e=>setSelected(prev=>prev.includes(e.id)?prev.filter(id=>id!==e.id):prev.length<maximumBookEntries?[...prev,e.id]:prev);
   const visible=entries.filter(e=>(!album||e.photos.length)&&(kindFilter==='Tous'||normalizeEntryKind(e.event_kind)===kindFilter)&&[e.title,e.content,e.entry_date,e.location_label].some(v=>String(v||'').toLowerCase().includes(filter.toLowerCase())));
   const groups=groupTimeline(visible,ascending);
@@ -152,7 +156,7 @@ export default function Journal(){
       </>}
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{emojis.map(e=><TouchableOpacity key={e} accessibilityRole="button" accessibilityLabel={symbolLabels[e]} accessibilityState={{selected:form.emoji===e}} onPress={()=>setForm(f=>({...f,emoji:e}))} style={{padding:12,minWidth:44,minHeight:44,backgroundColor:form.emoji===e?colors.primary:colors.background,borderRadius:12}}><LineIcon name={iconFor(e)} color={form.emoji===e?'white':colors.primary}/></TouchableOpacity>)}</View>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:10}}>{form.photos.map((p,i)=><View key={p.path||p.uri||i}>{p.uri?<Image source={{uri:p.uri}} style={{width:80,height:80,borderRadius:8}}/>:<Text>Photo privée</Text>}<TouchableOpacity onPress={()=>setForm(f=>({...f,photos:f.photos.filter((_,index)=>index!==i)}))}><Text style={{color:colors.urgent}}>Retirer</Text></TouchableOpacity></View>)}</View>
-      {form.photos.length<5?button('+ Ajouter des photos',addPhotos):null}{button('Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
+      {form.photos.length<5?button('+ Ajouter des photos',addPhotos):null}{button('Enregistrer',save)}<TouchableOpacity onPress={()=>setForm(null)} disabled={busy} style={{padding:10}}><Text>Annuler</Text></TouchableOpacity>
     </View>:button('+ Nouveau souvenir',()=>setForm(blank()))}
     <View style={{flexDirection:'row',gap:12,marginTop:20}}>
       <TouchableOpacity onPress={()=>setAlbum(false)}><Text style={{fontWeight:album?'400':'bold'}}>Tous</Text></TouchableOpacity>
@@ -172,6 +176,6 @@ export default function Journal(){
         <TouchableOpacity disabled={busy} onPress={()=>remove(e)}><Text style={{color:colors.urgent}}>Supprimer</Text></TouchableOpacity>
       </View>
     </View>)}</View>)}
-    {!visible.length&&!loading?<Text style={{padding:10}}>Aucun souvenir à afficher.</Text>:null}
+    {!visible.length&&!loading&&!error?<Text style={{padding:10}}>Aucun souvenir à afficher.</Text>:null}
   </ScrollView>;
 }

@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { notificationPlan, reconcilePlan } from './reminderPlan.mjs';
+import { notificationPlan, reconcilePlan,notificationContent } from './reminderPlan.mjs';
 import { canScheduleCare } from './lifeModel.mjs';
 import { supabase } from '../lib/supabase';
 
@@ -19,18 +19,25 @@ export async function notificationPermission() {
   if (Platform.OS === 'web') return false;
   return (await Notifications.getPermissionsAsync()).status === 'granted';
 }
-let chain = Promise.resolve();
+let chain = Promise.resolve(),generation=0;
 async function clearQueue(){if(Platform.OS!=='web')await Notifications.cancelAllScheduledNotificationsAsync();}
 export function clearAllHealthNotifications(){
-  const job=chain.catch(()=>{}).then(async()=>{await clearQueue();if(Platform.OS!=='web')await Notifications.dismissAllNotificationsAsync();});
+  // Invalidate all queued/running reads before clearing. Clear immediately too,
+  // even when an account reconciliation is waiting on a slow server.
+  generation++;
+  const immediate=clearQueue().then(()=>Platform.OS!=='web'?Notifications.dismissAllNotificationsAsync():undefined).catch(()=>{});
+  const job=chain.catch(()=>{}).then(async()=>{await immediate;await clearQueue();if(Platform.OS!=='web')await Notifications.dismissAllNotificationsAsync();});
   chain=job;
   return job;
 }
-async function reconcile(userId,reschedule=false) {
+async function reconcile(userId,reschedule=false,epoch=generation) {
+  const valid=()=>epoch===generation;
+  if(!valid())return {available:false,scheduled:0};
   if (Platform.OS === 'web') return { available: false, scheduled: 0 };
   // Only authenticated owner; read successful server state before touching the local queue.
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || user?.id !== userId) throw authError || new Error('Session expirée.');
+  if(!valid())return {available:false,scheduled:0};
   const { data: animals, error } = await supabase.from('animals').select('id,name,archived_at,care_paused').eq('user_id', userId);
   if (error) throw error;
   const activeAnimals=animals.filter(canScheduleCare);
@@ -41,6 +48,7 @@ async function reconcile(userId,reschedule=false) {
     if (result.error) throw result.error;
     rows = result.data;
   }
+  if(!valid())return {available:false,scheduled:0};
   // Old version did not tag day-before reminders, so discard that queue once after successful data read.
   const migratedKey = 'paw-notifications-v2';
   if (!(await AsyncStorage.getItem(migratedKey))) {
@@ -52,19 +60,21 @@ async function reconcile(userId,reschedule=false) {
   const names = new Map(animals.map(a=>[a.id,a.name]));
   const plan = available ? notificationPlan(rows.map(r=>({...r,animal_name:names.get(r.animal_id)}))) : [];
   const existing = await Notifications.getAllScheduledNotificationsAsync();
+  if(!valid())return {available:false,scheduled:0};
   const diff = reschedule ? {cancel:existing.map(item=>item.identifier),schedule:plan} : reconcilePlan(plan,existing,userId);
-  for(const id of diff.cancel)await Notifications.cancelScheduledNotificationAsync(id);
+  for(const id of diff.cancel){if(!valid())return {available:false,scheduled:0};await Notifications.cancelScheduledNotificationAsync(id);}
   for (const item of diff.schedule) {
+    if(!valid())return {available:false,scheduled:0};
     await Notifications.scheduleNotificationAsync({
-      content: { title: item.kind === 'before' ? '🐾 Rappel demain' : '🐾 Rappel santé', body: [item.animal,item.title].filter(Boolean).join(' : '), sound:true,
-        data: { userId, reminderId:item.reminderId, scheduleKey:item.key, label:item.title, animal:item.animal, animalId:item.animalId } },
+      content: notificationContent(item,userId),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date:item.date, ...(Platform.OS==='android' ? { channelId:'health' } : {}) },
     });
   }
   return { available, scheduled:plan.length };
 }
 export function syncHealthNotifications(userId,{reschedule=false}={}) {
-  const job = chain.catch(()=>{}).then(()=>reconcile(userId,reschedule));
+  const epoch=generation;
+  const job = chain.catch(()=>{}).then(()=>reconcile(userId,reschedule,epoch));
   chain = job;
   return job;
 }

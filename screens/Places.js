@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking, Platform } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -30,6 +30,7 @@ function SchematicMap({rows,onChoose}){
 }
 export default function Places(){
  const {userId,animal}=useAnimals();
+ const inFlight=useRef(false);
  const [tab,setTab]=useState('discover'),[locality,setLocality]=useState(''),[discoveryPoint,setDiscoveryPoint]=useState(null),[category,setCategory]=useState('park'),[places,setPlaces]=useState([]),[adventures,setAdventures]=useState([]);
  const [radiusKm,setRadiusKm]=useState(defaultRadiusKm),[nearby,setNearby]=useState(false),[centerSource,setCenterSource]=useState(null),[manualOpen,setManualOpen]=useState(false),[manualLat,setManualLat]=useState(''),[manualLon,setManualLon]=useState('');
  const [form,setForm]=useState(null),[picker,setPicker]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[favorites,setFavorites]=useState(false),[filter,setFilter]=useState(''),[chosenPin,setChosenPin]=useState(null);
@@ -46,7 +47,7 @@ export default function Places(){
    }
    load().catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return ()=>{active=false;};
  },[tab,userId,animal?.id]);
- async function action(fn){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message||'Action impossible.');}finally{setBusy(false);}}
+ async function action(fn){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message||'Action impossible.');}finally{inFlight.current=false;setBusy(false);}}
  const openUrl=async url=>{await Linking.openURL(url);};
  const searchOptions={radiusKm,center:discoveryPoint};
  const search=provider=>action(()=>openUrl(searchMapUrl(provider,category,locality,searchOptions)));

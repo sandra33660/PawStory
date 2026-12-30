@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addCalendarDays,normalizeRepeat,nextDue,notificationPlan,reconcilePlan } from '../utils/reminderPlan.mjs';
+import { addCalendarDays,normalizeRepeat,nextDue,notificationPlan,reconcilePlan,notificationContent } from '../utils/reminderPlan.mjs';
 import { buildHealthPdf } from '../utils/healthPdf.mjs';
 const date=(day,hour=9)=>new Date(2026,11,day,hour);
 const sample={id:'a',title:'Vaccin',due_date:date(24).toISOString(),repeat_every_days:7,is_done:false};
@@ -34,9 +34,9 @@ test('PDF is multi-page, contains escaped data and valid cross-reference offsets
   const offsets=pdf.slice(xref).split('\n').slice(3).filter(l=>/^\d{10} 00000 n/.test(l));
   offsets.forEach((l,i)=>assert.equal(pdf.slice(Number(l.slice(0,10)),Number(l.slice(0,10))+String(i+1).length+6),(i+1)+' 0 obj'));
 });
-test('reconciliation cancels deleted reminders, duplicates and obsolete titles',()=>{
+test('reconciliation cancels deleted reminders, duplicates and obsolete personal-data payloads',()=>{
   const planned=notificationPlan([sample],date(22),3);
-  const old=(identifier,p,data={})=>({identifier,content:{data:{userId:'owner',scheduleKey:p.key,label:p.title,animal:p.animal,animalId:p.animalId,...data}}});
+  const old=(identifier,p,data={})=>{const content=notificationContent(p,'owner');return {identifier,content:{...content,data:{...content.data,...data}}};};
   const result=reconcilePlan(planned,[old('keep',planned[0]),old('duplicate',planned[0]),old('title-change',planned[1],{label:'old'}),old('deleted',{...planned[2],key:'deleted'}),old('another-account',planned[2],{userId:'other'})],'owner');
   assert.deepEqual(result.cancel,['duplicate','title-change','deleted','another-account']);
   assert.deepEqual(result.schedule.map(x=>x.key),planned.slice(1).map(x=>x.key));
