@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "PawStory",
-    "slug": "snack-64a876eb-5d1b-4936-885f-fb8f7c42ef6c",
+    "name": "PawStory Staging local",
+    "slug": "pawstory-staging-local",
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -26,7 +26,7 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.VIBRATE"
       ],
-      "package": "com.sandra33660.pawstory",
+      "package": "com.sandra33.pawstory.staging.local",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
@@ -45,11 +45,6 @@
       "favicon": "./assets/favicon.png"
     },
     "description": "une app pour la vie de son animal",
-    "extra": {
-      "eas": {
-        "projectId": "7ca24664-cc99-49be-a217-b09cdc8c1b16"
-      }
-    },
     "plugins": [
       [
         "expo-font",
@@ -91,7 +86,8 @@
           "microphonePermission": false,
           "photosPermission": "PawStory utilise seulement les photos que vous choisissez pour le carnet de votre animal."
         }
-      ]
+      ],
+      "./plugins/withStagingLocalOnly"
     ],
     "scheme": "pawstory"
   }
