@@ -7,7 +7,7 @@ permissions:
 jobs:
   native-candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -65,67 +65,31 @@ jobs:
           "$ZA" -c -P 16 -v 4 "$RUNNER_TEMP/paw-candidate.apk" > "$E/zipalign.txt"
           tail -1 "$E/zipalign.txt"
           sha256sum "$AAB" | tee "$E/aab-hash.txt"
-      - name: Verify launch and privacy on 16 KB Android emulator
-        shell: bash
+      - name: Enable KVM
         run: |
           set -euo pipefail
-          E="$RUNNER_TEMP/paw-aab-evidence"
           test -e /dev/kvm
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -r /dev/kvm && test -w /dev/kvm
-          SDKMANAGER="$(command -v sdkmanager || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}" -type f -name sdkmanager -print -quit)"
-          AVDMANAGER="$(command -v avdmanager || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}" -type f -name avdmanager -print -quit)"
-          test -x "$SDKMANAGER" && test -x "$AVDMANAGER"
-          IMAGE='system-images;android-36;google_apis_ps16k;x86_64'
-          "$SDKMANAGER" --list > "$RUNNER_TEMP/sdk-list.txt"
-          grep -F "$IMAGE" "$RUNNER_TEMP/sdk-list.txt" >/dev/null
-          echo "$IMAGE" | tee "$E/emulator-image.txt"
-          "$SDKMANAGER" --install "$IMAGE"
-          echo no | "$AVDMANAGER" create avd --force -n Paw16K -k "$IMAGE"
-          "$ANDROID_HOME/emulator/emulator" -avd Paw16K -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -camera-back none > "$E/emulator.log" 2>&1 &
-          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
-          timeout 300 adb wait-for-device
-          for i in $(seq 1 90); do
-            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" != 1 || break
-            sleep 3
-          done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb shell getconf PAGE_SIZE | tr -d '\r' | tee "$E/page-size.txt"
-          grep -x 16384 "$E/page-size.txt"
-          adb shell input keyevent 82
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          adb install "$RUNNER_TEMP/paw-candidate.apk"
-          adb shell am start -W -n com.sandra33660.pawstory/.MainActivity
-          for i in $(seq 1 12); do
-            sleep 5
-            adb shell uiautomator dump /sdcard/paw.xml >/dev/null || continue
-            adb pull /sdcard/paw.xml "$E/start.xml" >/dev/null || continue
-            grep -q 'Configuration Supabase manquante' "$E/start.xml" && break
-          done
-          test -s "$E/start.xml"
-          XY=$(python - "$E/start.xml" <<'PY'
-          import sys, re, xml.etree.ElementTree as ET
-          r=ET.parse(sys.argv[1]).getroot()
-          assert any('Configuration Supabase manquante' in n.get('text','') for n in r.iter('node')), 'No expected placeholder'
-          n=next(n for n in r.iter('node') if 'Politique de confidentialité' in n.get('text',''))
-          a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
-          print((a+c)//2,(b+d)//2)
-          PY
-          )
-          adb shell input tap $XY
-          sleep 2
-          adb shell uiautomator dump /sdcard/paw-policy.xml >/dev/null
-          adb pull /sdcard/paw-policy.xml "$E/privacy.xml"
-          grep -q 'Politique de confidentialité' "$E/privacy.xml"
-          grep -q 'Données collectées' "$E/privacy.xml"
-          adb shell dumpsys activity activities | grep -F 'com.sandra33660.pawstory/.MainActivity' > "$E/foreground.txt"
-          adb logcat -d -t 2000 > "$E/launch-log.txt"
-          adb exec-out screencap -p > "$E/privacy.png"
-          adb emu kill || true
+      - name: Run exact 16 KB Android 36 emulator and launch the synthetic candidate
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis_ps16k
+          arch: x86_64
+          profile: 'Nexus 6'
+          avd-name: paw16k
+          force-avd-creation: true
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: false
+          disable-animations: true
+          ram-size: 3072M
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          pre-emulator-launch-script: bash tests/verify-16k-avd.sh
+          script: bash tests/smoke-16k-candidate.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
