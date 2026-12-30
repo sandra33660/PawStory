@@ -16,7 +16,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "PAWSTORY_PLAY_BUILD": "1"
+        "PAWSTORY_PLAY_BUILD": "1",
+        "EXPO_PUBLIC_PAWSTORY_PLAY_BUILD": "1"
       }
     }
   },
