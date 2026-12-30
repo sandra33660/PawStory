@@ -1,0 +1,104 @@
+name: PawStory AAB candidate (no publication)
+on:
+  push:
+    branches: ['dot/pawstory-aab-candidate']
+permissions:
+  contents: read
+jobs:
+  native-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: npm test
+      - name: Prebuild exact Play application id with no live config
+        run: |
+          npx expo prebuild --platform android --no-install
+          grep -F 'com.sandra33660.pawstory' android/app/build.gradle
+      - name: Compile local candidate AAB (debug credentials only, never upload)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:bundleRelease --stacktrace
+      - name: Verify AAB and derived APK configuration and native alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/paw-aab-evidence"
+          E="$RUNNER_TEMP/paw-aab-evidence"
+          BT="$RUNNER_TEMP/bundletool.jar"
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          curl --retry 3 -fLsS https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$BT"
+          printf '%s  %s\n' a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29 "$BT" | sha256sum -c
+          java -jar "$BT" validate --bundle="$AAB"
+          java -jar "$BT" dump manifest --bundle="$AAB" > "$E/manifest.xml"
+          java -jar "$BT" dump config --bundle="$AAB" | tee "$E/config.txt"
+          grep PAGE_ALIGNMENT_16K "$E/config.txt"
+          python tests/check-aab-candidate.py "$AAB" "$E/manifest.xml" | tee "$E/native-alignment.txt"
+          java -jar "$BT" build-apks --bundle="$AAB" --output="$RUNNER_TEMP/paw-candidate.apks" --mode=universal
+          unzip -p "$RUNNER_TEMP/paw-candidate.apks" universal.apk > "$RUNNER_TEMP/paw-candidate.apk"
+          ZA=$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -1)
+          "$ZA" -c -P 16 -v 4 "$RUNNER_TEMP/paw-candidate.apk" > "$E/zipalign.txt"
+          tail -1 "$E/zipalign.txt"
+          sha256sum "$AAB" | tee "$E/aab-hash.txt"
+      - name: Verify launch and privacy on 16 KB Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/paw-aab-evidence"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          sdkmanager --list > "$RUNNER_TEMP/sdk-list.txt"
+          IMAGE=$(grep -o 'system-images;android-[0-9][0-9];google_apis_ps16k;x86_64' "$RUNNER_TEMP/sdk-list.txt" | sort -uV | tail -1)
+          test -n "$IMAGE"
+          echo "$IMAGE" | tee "$E/emulator-image.txt"
+          sdkmanager "$IMAGE" >/dev/null
+          echo no | avdmanager create avd --force -n Paw16K -k "$IMAGE"
+          "$ANDROID_HOME/emulator/emulator" -avd Paw16K -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/paw-emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device
+          for i in $(seq 1 90); do
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" != 1 || break
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell getconf PAGE_SIZE | tr -d '\r' | tee "$E/page-size.txt"
+          grep -x 16384 "$E/page-size.txt"
+          adb install "$RUNNER_TEMP/paw-candidate.apk"
+          adb shell am start -n com.sandra33660.pawstory/.MainActivity
+          sleep 12
+          adb shell uiautomator dump /sdcard/paw.xml >/dev/null
+          adb pull /sdcard/paw.xml "$E/start.xml"
+          XY=$(python - "$E/start.xml" <<'PY'
+          import sys, re, xml.etree.ElementTree as ET
+          r=ET.parse(sys.argv[1]).getroot()
+          assert any('Configuration Supabase manquante' in n.get('text','') for n in r.iter('node')), 'No expected placeholder'
+          n=next(n for n in r.iter('node') if 'Politique de confidentialité' in n.get('text',''))
+          a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+          print((a+c)//2,(b+d)//2)
+          PY
+          )
+          adb shell input tap $XY
+          sleep 2
+          adb shell uiautomator dump /sdcard/paw-policy.xml >/dev/null
+          adb pull /sdcard/paw-policy.xml "$E/privacy.xml"
+          grep -q 'Politique de confidentialité' "$E/privacy.xml"
+          grep -q 'Données collectées' "$E/privacy.xml"
+          adb exec-out screencap -p > "$E/privacy.png"
+          adb emu kill || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pawstory-aab-proof-no-distribution
+          path: ${{ runner.temp }}/paw-aab-evidence/
+          retention-days: 7
+          if-no-files-found: warn
