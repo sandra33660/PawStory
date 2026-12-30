@@ -1,0 +1,54 @@
+name: PawStory v1 migration rehearsal (synthetic only)
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: legacy-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  migrate-legacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.98.2'
+      - run: npm ci
+      - name: Start exact observed v1 structure in disposable local stack
+        run: |
+          set -euo pipefail
+          STAGING_LEGACY_ONLY=1 bash tests/staging/prepare-local.sh "$RUNNER_TEMP/pawstory-legacy"
+          supabase start --workdir "$RUNNER_TEMP/pawstory-legacy" -x studio,imgproxy,realtime,logflare,vector,supavisor >"$RUNNER_TEMP/legacy-start.log" 2>&1 || { tail -100 "$RUNNER_TEMP/legacy-start.log"; exit 1; }
+          supabase status --workdir "$RUNNER_TEMP/pawstory-legacy" -o env >"$RUNNER_TEMP/legacy.env"
+      - name: Seed fictional v1 accounts and photos before migration
+        run: |
+          set -euo pipefail
+          set -a; source "$RUNNER_TEMP/legacy.env"; set +a
+          LEGACY_FIXTURE="$RUNNER_TEMP/legacy-fixture.json" node tests/staging/legacy-rehearsal.mjs seed
+      - name: Apply migrations in local Docker only
+        run: |
+          set -euo pipefail
+          DB=supabase_db_pawstory-synthetic-ci
+          docker inspect "$DB" --format '{{.Name}}' | grep -Fx "/$DB"
+          test "$(docker exec "$DB" psql -U postgres -d postgres -At -c 'SELECT count(*) FROM public.animals')" = 2
+          for migration in supabase/migrations/*.sql; do
+            docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration"
+          done
+          test "$(docker exec "$DB" psql -U postgres -d postgres -At -c "SELECT has_function_privilege('anon','public.delete_user_data(uuid)','EXECUTE') OR has_function_privilege('authenticated','public.delete_user_data(uuid)','EXECUTE')")" = f
+          docker exec "$DB" psql -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+      - name: Verify preserved v1 rows, accounts and private files
+        run: |
+          set -euo pipefail
+          set -a; source "$RUNNER_TEMP/legacy.env"; set +a
+          sleep 3
+          LEGACY_FIXTURE="$RUNNER_TEMP/legacy-fixture.json" node tests/staging/legacy-rehearsal.mjs verify
+      - name: Destroy fictional stack
+        if: always()
+        run: supabase stop --workdir "$RUNNER_TEMP/pawstory-legacy" --no-backup || true
