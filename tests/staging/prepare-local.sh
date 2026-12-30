@@ -7,8 +7,12 @@ test ! -e "$STAGE"
 mkdir -p "$STAGE"
 supabase init --workdir "$STAGE"
 mkdir -p "$STAGE/supabase/migrations" "$STAGE/supabase/functions"
-cp "$ROOT/tests/staging/baseline-v1.sql" "$STAGE/supabase/migrations/202612210000_synthetic_baseline.sql"
-cp "$ROOT"/supabase/migrations/*.sql "$STAGE/supabase/migrations/"
+if [ "${STAGING_LEGACY_ONLY:-0}" = "1" ]; then
+  cp "$ROOT/tests/staging/baseline-v1-observed.sql" "$STAGE/supabase/migrations/202612210000_synthetic_baseline.sql"
+else
+  cp "$ROOT/tests/staging/baseline-v1.sql" "$STAGE/supabase/migrations/202612210000_synthetic_baseline.sql"
+  cp "$ROOT"/supabase/migrations/*.sql "$STAGE/supabase/migrations/"
+fi
 cp -R "$ROOT/supabase/functions/delete-account" "$STAGE/supabase/functions/"
 python3 - "$STAGE/supabase/config.toml" <<'PY'
 import re,sys,pathlib,os
