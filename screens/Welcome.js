@@ -5,7 +5,7 @@ import { Text } from '../components/Typography';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
  
-export default function Welcome({ onChoice, onBack }) {
+export default function Welcome({ onChoice, onBack, onPrivacy }) {
   return (
     <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={[globalStyles.center,{flexGrow:1}]}>
       <Emblem/>
@@ -20,6 +20,7 @@ export default function Welcome({ onChoice, onBack }) {
         <Text style={[globalStyles.btnOutlineText, { color: colors.primary }]}>J'ai déjà un compte</Text>
       </TouchableOpacity>
  
+      <TouchableOpacity accessibilityRole="button" onPress={onPrivacy} style={{padding:12}}><Text style={{color:colors.primary}}>Politique de confidentialité</Text></TouchableOpacity>
       <TouchableOpacity onPress={onBack} style={{ marginTop: 24 }}>
         <Text style={{ color: colors.textLight, fontSize: 14 }}>← Voir l'onboarding</Text>
       </TouchableOpacity>

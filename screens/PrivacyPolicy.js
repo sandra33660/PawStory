@@ -1,11 +1,14 @@
 import React from 'react';
-import { View, ScrollView, TouchableOpacity } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Text } from '../components/Typography';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
 
 export default function PrivacyPolicy({ onBack }) {
   const contact=process.env.EXPO_PUBLIC_SUPPORT_EMAIL||'Coordonnées à renseigner avant publication.';
+  const publicPolicy=process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
+  const deletionUrl=process.env.EXPO_PUBLIC_ACCOUNT_DELETION_URL;
+  const open=async url=>{try{await Linking.openURL(url);}catch{Alert.alert('Lien indisponible','Réessayez depuis votre navigateur.');}};
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={[globalStyles.header, { backgroundColor: colors.primary }]}>
@@ -17,7 +20,7 @@ export default function PrivacyPolicy({ onBack }) {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 24 }}>
-        <Text style={{ fontSize: 12, color: colors.textLight, marginBottom: 24 }}>Version de travail · décembre 2026</Text>
+        <Text style={{ fontSize: 12, color: colors.textLight, marginBottom: 24 }}>PawStory · décembre 2026</Text>
 
         {[
           ['1. Responsable du traitement', 'Les coordonnées officielles doivent être validées avant diffusion. Contact : '+contact],
@@ -34,6 +37,8 @@ export default function PrivacyPolicy({ onBack }) {
             <Text style={{ fontSize: 13, color: colors.textMedium, lineHeight: 20 }}>{text}</Text>
           </View>
         ))}
+        {!!publicPolicy&&<TouchableOpacity accessibilityRole="button" onPress={()=>open(publicPolicy)} style={{padding:12}}><Text style={{color:colors.primary,fontWeight:'600'}}>Consulter la politique en ligne</Text></TouchableOpacity>}
+        {!!deletionUrl&&<TouchableOpacity accessibilityRole="button" onPress={()=>open(deletionUrl)} style={{padding:12}}><Text style={{color:colors.primary,fontWeight:'600'}}>Demander la suppression sans ouvrir de compte</Text></TouchableOpacity>}
       </ScrollView>
     </View>
   );

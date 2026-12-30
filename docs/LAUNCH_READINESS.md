@@ -19,6 +19,7 @@
 7. App et confidentialité : politique publique à jour, accès et suppression de données, coordonnées GPS ponctuelles/arrondies, transfert à la carte uniquement sur clic, fichiers privés et liens à durée limitée, pas d'analytics/ads actuellement. Informations vétérinaires indicatives et sources datées, aucune consultation/diagnostic ni garantie de disponibilité; relecture vétérinaire recommandée.
 
 ## Google Play — préparation sans publication
+- Mise à jour de la fiche existante : [plan de test fermé et signature](PLAY_CLOSED_TEST.md), paquet confirmé `com.sandra33660.pawstory`. Les pages web restent des [brouillons](play-web/README.md), et aucun code de version ni certificat d'upload n'est encore confirmé.
 - Cible SDK 36 exigée pour nouvelles apps selon [Google Play](https://support.google.com/googleplay/android-developer/answer/11926878?hl=fr). Les APK bêta vérifiés ciblent 36; vérifier aussi l'AAB de distribution finale.
 - Compatibilité pages mémoire 16 KB : [Android Developers](https://developer.android.com/guide/practices/page-sizes), contrôler zipalign, alignement ELF de chaque bibliothèque native ARM64/x86_64 et exécuter sur un émulateur/appareil 16 KB. Une vérification APK seule ne certifie pas l'AAB.
 - Créer le compte développeur **uniquement si la propriétaire le souhaite et n'en possède pas** (frais uniques $25 selon [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435)). Aucun paiement ni création ici.

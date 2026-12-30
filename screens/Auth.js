@@ -8,7 +8,7 @@ import {authConfirmRedirect,authRecoveryRedirect} from '../lib/authLinks.mjs';
 import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
  
-export default function Auth({ mode, onSuccess, onBack }) {
+export default function Auth({ mode, onSuccess, onBack, onPrivacy }) {
   const [emailSent, setEmailSent] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,6 +81,7 @@ export default function Auth({ mode, onSuccess, onBack }) {
           <TouchableOpacity style={[globalStyles.btn, { backgroundColor: colors.primary }]} onPress={handleAuth} disabled={loading}>
             {loading ? <ActivityIndicator color="white" /> : <Text style={globalStyles.btnText}>{mode === 'signup' ? 'Créer mon compte' : 'Se connecter'}</Text>}
           </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" onPress={onPrivacy} style={{padding:12}}><Text style={{color:colors.primary}}>Politique de confidentialité</Text></TouchableOpacity>
           {mode==='login'?<TouchableOpacity accessibilityRole="button" onPress={requestRecovery} disabled={loading} style={{padding:12}}><Text style={{color:colors.primary,fontWeight:'600'}}>Mot de passe oublié ?</Text></TouchableOpacity>:null}
         </View>
       </ScrollView>

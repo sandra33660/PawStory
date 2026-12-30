@@ -51,6 +51,7 @@ function Main({onLogout}) {
 }
 function PawStoryApp() {
   const [screen,setScreen]=useState('onboarding');
+  const [publicPrivacy,setPublicPrivacy]=useState(false);
   const [mode,setMode]=useState('signup');
   const [session,setSession]=useState(null);
   const [loading,setLoading]=useState(true);
@@ -113,14 +114,15 @@ function PawStoryApp() {
     });
     return ()=>{sub.remove();supabase.auth.stopAutoRefresh();};
   },[userId,recoveryPending,linkChecking]);
-  if(supabaseConfigError) return <View style={{flex:1,padding:24,justifyContent:'center',backgroundColor:colors.background}}><Text style={{color:colors.textDark}}>{supabaseConfigError}</Text></View>;
+  if(publicPrivacy&&!userId) return <PrivacyPolicy onBack={()=>setPublicPrivacy(false)}/>;
+  if(supabaseConfigError) return <View style={{flex:1,padding:24,justifyContent:'center',backgroundColor:colors.background}}><Text style={{color:colors.textDark}}>{supabaseConfigError}</Text><Text accessibilityRole="button" onPress={()=>setPublicPrivacy(true)} style={{color:colors.primary,paddingVertical:16}}>Politique de confidentialité</Text></View>;
   if(loading||linkChecking) return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:colors.background}}><ActivityIndicator size="large" color={colors.primary}/></View>;
   if(recoveryPending&&userId)return <ResetPassword onFinish={()=>{setRecoveryPending(false);setSession(null);setScreen('welcome');}}/>;
   if(linkError)return <View style={{flex:1,padding:24,justifyContent:'center',backgroundColor:colors.background}}><Text accessibilityRole="alert" style={{color:colors.urgent,marginBottom:16}}>{linkError}</Text><Text accessibilityRole="button" onPress={()=>setLinkError('')} style={{color:colors.primary,fontWeight:'600',padding:12}}>Revenir à PawStory</Text></View>;
   if(userId) return <AnimalProvider key={userId} userId={userId}><Main onLogout={()=>{setSession(null);setScreen('welcome');}}/></AnimalProvider>;
   if(screen==='onboarding') return <Onboarding onFinish={m=>{if(m){setMode(m);setScreen('auth');}else setScreen('welcome');}}/>;
-  if(screen==='welcome') return <Welcome onChoice={m=>{setMode(m);setScreen('auth');}} onBack={()=>setScreen('onboarding')}/>;
-  return <Auth mode={mode} onSuccess={()=>{}} onBack={()=>setScreen('welcome')}/>;
+  if(screen==='welcome') return <Welcome onChoice={m=>{setMode(m);setScreen('auth');}} onBack={()=>setScreen('onboarding')} onPrivacy={()=>setPublicPrivacy(true)}/>;
+  return <Auth mode={mode} onSuccess={()=>{}} onBack={()=>setScreen('welcome')} onPrivacy={()=>setPublicPrivacy(true)}/>;
 }
 
 export default function App(){return <AppFrame><FontGate><PawStoryApp/></FontGate></AppFrame>;}

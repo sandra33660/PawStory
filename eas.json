@@ -1,7 +1,7 @@
 {
   "cli": {
     "version": ">= 19.1.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "local"
   },
   "build": {
     "development": {
@@ -12,7 +12,12 @@
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "PAWSTORY_PLAY_BUILD": "1"
+      }
     }
   },
   "submit": {
