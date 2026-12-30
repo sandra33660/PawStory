@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, Platform, Alert, Linking } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
@@ -18,42 +18,51 @@ const fields=[['Nom *','name'],['Surnom','nickname'],['Espèce *','species'],['R
 const currentAge=(v)=>{if(!v)return '';const b=localDate(v),now=new Date();let months=(now.getFullYear()-b.getFullYear())*12+now.getMonth()-b.getMonth();if(now.getDate()<b.getDate())months--;return months<12?Math.max(0,months)+' mois':Math.floor(months/12)+' ans';};
 export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDone}) {
   const {animal,animals,userId,refresh,loading}=useAnimals();
+  const inFlight=useRef(false),mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const [form,setForm]=useState(null),[creating,setCreating]=useState(false),[picker,setPicker]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{setForm(null);setCreating(false);setError('');},[animal?.id]);
   useEffect(()=>{if(forceCreate){setForm(empty());setCreating(true);}},[forceCreate]);
   const startAdd=()=>{setCreating(true);setForm(empty());setError('');};
   const cancel=()=>{setForm(null);setCreating(false);onCreateDone?.();};
   const save=async()=>{
-    if(busy)return;setBusy(true);setError('');
+    if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');
     try{
       if(!form.name.trim()||!form.species.trim())throw new Error('Le nom et l’espèce sont obligatoires.');
       const w=form.weight.trim()===''?null:Number(form.weight.replace(',','.'));
-      if(w!==null&&(!Number.isFinite(w)||w<=0))throw new Error('Le poids doit être positif.');
+      if(w!==null&&(!Number.isFinite(w)||w<=0||w>=10000))throw new Error('Indiquez un poids positif inférieur à 10 000 kg.');
       const {id,photo_url,photo_display,user_id,...rest}=form;
       const payload={};for(const [,key] of fields)payload[key]=key==='weight'?w:String(rest[key]||'').trim();
+      if(form.birthdate&&(!/^\d{4}-\d{2}-\d{2}$/.test(form.birthdate)||toSupabaseDate(localDate(form.birthdate))!==form.birthdate||form.birthdate>toSupabaseDate(new Date())))throw Error('Choisissez une date de naissance valide, passée ou aujourd’hui.');
       payload.birthdate=form.birthdate||null;
       const result=creating?await supabase.from('animals').insert({...payload,user_id:userId}).select().single():await supabase.from('animals').update(payload).eq('id',animal.id).eq('user_id',userId).select().single();
       if(result.error)throw result.error;
       await refresh(result.data.id);cancel();
-    }catch(e){setError(e.message);}finally{setBusy(false);}
+    }catch(e){setError(e.message);}finally{inFlight.current=false;setBusy(false);}
   };
   const changePhoto=async()=>{
-    if(!animal||busy)return;
-    const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if(permission.status!=='granted'){setError('Autorisez l’accès aux photos pour continuer.');return;}
-    const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.7});
-    if(pick.canceled)return;setBusy(true);setError('');
-    let path=null,committed=false;
+    if(!animal||inFlight.current)return;inFlight.current=true;setBusy(true);setError('');
+    let path=null,mutationStarted=false;
     try{
+      // Images only: the system picker grants access to the chosen file.
+      const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.7});
+      if(pick.canceled||!mounted.current)return;
       path=await uploadPhoto(pick.assets[0].uri,userId,pick.assets[0].mimeType);
+      if(!mounted.current){await removePhotos([path],userId).catch(()=>{});return;}
+      mutationStarted=true;
       const {error}=await supabase.from('animals').update({photo_url:path}).eq('id',animal.id).eq('user_id',userId).select().single();
-      if(error)throw error;committed=true;
+      if(error)throw error;
       await refresh(animal.id);
-      if(animal.photo_url)await removePhotos([animal.photo_url]).catch(()=>setError('Photo changée, ancienne photo non supprimée.'));
-    }catch(e){if(path&&!committed)await removePhotos([path]).catch(()=>{});setError(e.message);}finally{setBusy(false);}
+      if(animal.photo_url)await removePhotos([animal.photo_url],userId).catch(()=>setError('Photo changée, ancienne photo non supprimée.'));
+    }catch(e){
+      // A transport failure can conceal a successful update. Never compensate
+      // by deleting the file once a row mutation may have reached the server.
+      if(path&&!mutationStarted)await removePhotos([path],userId).catch(()=>{});
+      setError(mutationStarted?'Modification de photo non confirmée. Actualisez la fiche avant de réessayer.':e.message);
+    }finally{inFlight.current=false;setBusy(false);}
   };
   const changePreferences=async(patch)=>{
-    if(!animal||busy)return;setBusy(true);setError('');
+    if(!animal||inFlight.current)return;inFlight.current=true;setBusy(true);setError('');
     let updated=false, cancellationError=null;
     try{
       let reminderIds=[];

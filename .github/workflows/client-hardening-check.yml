@@ -1,0 +1,40 @@
+name: PawStory client hardening (no distribution)
+on:
+  push:
+    branches: ['dot/pawstory-client-hardening']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx expo export --platform android --output-dir dist-ci
+        env:
+          CI: 'true'
+      - name: Prebuild production identity without secrets or build upload
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 'true'
+      - name: Assert unnecessary permissions marked for manifest removal
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root=ET.parse('android/app/src/main/AndroidManifest.xml').getroot()
+          android='{http://schemas.android.com/apk/res/android}'
+          tools='{http://schemas.android.com/tools}'
+          entries={p.get(android+'name'):p.get(tools+'node') for p in root.findall('uses-permission')}
+          denied=['READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE','CAMERA','RECORD_AUDIO']
+          for name in denied:
+              assert entries.get('android.permission.'+name)=='remove', f'Expected manifest removal of {name}'
+          assert entries.get('android.permission.ACCESS_BACKGROUND_LOCATION')=='remove'
+          print('PASS native manifest removal rules. Merged APK/AAB and device runtime still require verification.')
+          PY

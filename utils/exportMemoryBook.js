@@ -16,7 +16,7 @@ async function exportPhotoPdf(animal,entries,{includeLocation=false,poster=false
  if(!(await Sharing.isAvailableAsync()))throw Error('Partage non disponible sur cet appareil.');
  let encoded=0;
  const assembled=[];
- for(const entry of [...entries].sort((a,b)=>a.entry_date.localeCompare(b.entry_date))){
+ for(const entry of [...entries].sort((a,b)=>String(a.entry_date||'').localeCompare(String(b.entry_date||'')))){
    const images=[];
    for(const photo of entry.photos||[]){
      const url=await signedPhoto(photo.path);

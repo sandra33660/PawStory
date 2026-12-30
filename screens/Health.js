@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import { View, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform, Linking } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
@@ -21,6 +21,7 @@ const displayDate=value=>value?new Date(value).toLocaleString('fr-FR',{dateStyle
 
 export default function Health({onEmergency}) {
   const {animal,userId,refresh}=useAnimals();
+  const inFlight=useRef(false);
   const careActive=canScheduleCare(animal);
   const [reminders,setReminders]=useState([]),[events,setEvents]=useState([]),[weights,setWeights]=useState([]);
   const [form,setForm]=useState(null),[picker,setPicker]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
@@ -51,7 +52,7 @@ export default function Health({onEmergency}) {
     } catch(e){setNotice('Rappel enregistré, mais notifications non vérifiées : '+e.message);}
   }
   function openForm(r){setError('');setForm(r?{id:r.id,title:r.title,type:r.type,due:r.due_date?new Date(r.due_date):null,repeat:r.repeat_every_days?.toString()||''}:defaultForm());}
-  async function action(fn){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message || 'Action impossible.');}finally{setBusy(false);}}
+  async function action(fn){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message || 'Action impossible.');}finally{inFlight.current=false;setBusy(false);}}
   const save=()=>action(async()=>{
     if(!careActive)throw Error('Les rappels sont en pause. Réactivez-les depuis le profil.');
     if(!form.title.trim())throw new Error('Un titre est obligatoire.');
@@ -75,7 +76,7 @@ export default function Health({onEmergency}) {
   })}]);
   const saveWeight=()=>action(async()=>{
     const n=Number(weight.trim().replace(',','.'));
-    if(!Number.isFinite(n)||n<=0)throw new Error('Indiquez un poids positif en kg.');
+    if(!Number.isFinite(n)||n<=0||n>=10000)throw new Error('Indiquez un poids positif inférieur à 10 000 kg.');
     const {error}=await supabase.rpc('record_animal_weight',{p_animal_id:String(animal.id),p_weight:n});
     if(error)throw error;setWeight('');apply(await load());await refresh(animal.id);
   });
@@ -121,13 +122,13 @@ export default function Health({onEmergency}) {
         <TouchableOpacity disabled={busy} onPress={()=>remove(r)}><Text style={{color:colors.urgent}}>Supprimer</Text></TouchableOpacity>
       </View>
     </View>)}
-    {!reminders.length&&!loading?<Text>Aucun rappel enregistré.</Text>:null}
+    {!reminders.length&&!loading&&!error?<Text>Aucun rappel enregistré.</Text>:null}
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>SUIVI DU POIDS</Text>
     {!animal.archived_at?<>{field(weight,setWeight,'Poids en kg','decimal-pad')}{button('Enregistrer le poids',saveWeight)}</>:null}
     {weights.map(w=><View key={String(w.id)} style={[globalStyles.infoCard,{justifyContent:'space-between'}]}><Text>{formatDateFR(w.measured_at)}</Text><Text>{w.weight} kg</Text></View>)}
     <Text style={[globalStyles.sectionTitle,{marginTop:20}]}>HISTORIQUE DES SOINS</Text>
     {events.map(e=><View key={String(e.id)} style={globalStyles.infoCard}><Text>{e.title} · {displayDate(e.completed_at)}</Text></View>)}
-    {!events.length?<Text>Les rappels terminés apparaîtront ici.</Text>:null}
+    {!events.length&&!loading&&!error?<Text>Les rappels terminés apparaîtront ici.</Text>:null}
     <HealthDocuments animal={animal} userId={userId}/>
     {!loading&&!error?button('Exporter le carnet santé PDF',()=>action(()=>exportHealth(animal,reminders,events,weights))):null}
   </ScrollView>;

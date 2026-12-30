@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import LineIcon, { Emblem, iconFor, symbolLabels } from '../components/LineIcon';
 import { View, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { Text } from '../components/Typography';
@@ -12,12 +12,18 @@ import { colors } from '../constants/colors';
 export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [busy,setBusy]=useState(false),[profileError,setProfileError]=useState('');
+  const inFlight=useRef(false);
+  const lock=()=>{if(inFlight.current)return false;inFlight.current=true;setBusy(true);return true;};
+  const unlock=()=>{inFlight.current=false;setBusy(false);};
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
-      setLoading(false);
-    });
+    let active=true;
+    supabase.auth.getUser().then(({data,error})=>{
+      if(error||!data?.user)throw error||Error('Session non vérifiée.');
+      if(active)setUser(data.user);
+    }).catch(()=>{if(active)setProfileError('Profil indisponible. Réessayez après connexion.');}).finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
   }, []);
 
   const handleDeleteAccount = async () => {
@@ -27,6 +33,7 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
       [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Supprimer', style: 'destructive', onPress: async () => {
+          if(!lock())return;
           try {
             const { data,error } = await supabase.functions.invoke('delete-account',{body:{}});
             if (error || !data?.deleted) throw error || new Error('Suppression non confirmée');
@@ -35,27 +42,31 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
             onLogout();
           } catch (e) {
             Alert.alert('Suppression non confirmée', 'Impossible de confirmer la suppression complète. Réessayez ou contactez le support.');
-          }
+          }finally{unlock();}
         }},
       ]
     );
   };
 
   const handleChangePassword = async () => {
+    if(!user?.email||!lock())return;
     try {
       ensurePkceCrypto();
       const { error } = await supabase.auth.resetPasswordForEmail(user?.email,{redirectTo:authRecoveryRedirect}); if (error) throw error;
       Alert.alert('Email envoyé !', 'Un lien pour changer votre mot de passe a été envoyé à ' + user?.email);
     } catch (e) {
       Alert.alert("Erreur", "Impossible d'envoyer l'email");
-    }
+    }finally{unlock();}
   };
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if(error){ Alert.alert('Erreur',error.message); return; }
-    await clearAllHealthNotifications().catch(()=>{});
-    onLogout();
+    if(!lock())return;
+    try{
+      const {error}=await supabase.auth.signOut({scope:'local'});
+      if(error)throw error;
+      await clearAllHealthNotifications().catch(()=>{});
+      onLogout();
+    }catch{Alert.alert('Déconnexion non confirmée','Réessayez avant de confier votre appareil à quelqu’un.');}finally{unlock();}
   };
 
   if (loading) return <View style={globalStyles.center}><ActivityIndicator color={colors.primary} /></View>;
@@ -71,6 +82,7 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 60 }}>
+        {profileError?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{profileError}</Text>:null}
         <View style={{ alignItems: 'center', marginBottom: 32 }}>
           <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
             <LineIcon name="user" size={36}/>
@@ -96,18 +108,18 @@ export default function Profile({ onBack, onLogout, onPrivacy, onLegal }) {
 
         <TouchableOpacity
           style={[globalStyles.btn, { backgroundColor: colors.primaryLight, marginTop: 32 }]}
-          onPress={handleChangePassword}>
+          onPress={handleChangePassword} disabled={busy||!user?.email}>
           <Text style={[globalStyles.btnText, { color: colors.primary }]}>Changer mon mot de passe</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[globalStyles.btn, { backgroundColor: colors.primary, marginTop: 12 }]}
-          onPress={handleLogout}>
+          onPress={handleLogout} disabled={busy}>
           <Text style={globalStyles.btnText}>Se déconnecter</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[globalStyles.btn, { backgroundColor: '#F6E5DF', marginTop: 12 }]}
-          onPress={handleDeleteAccount}>
+          onPress={handleDeleteAccount} disabled={busy||!user}>
           <Text style={[globalStyles.btnText, { color: colors.urgent }]}>Supprimer mon compte</Text>
         </TouchableOpacity>
 

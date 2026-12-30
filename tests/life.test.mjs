@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {notificationPlan,reconcilePlan} from '../utils/reminderPlan.mjs';
+import {notificationPlan,reconcilePlan,notificationContent} from '../utils/reminderPlan.mjs';
 import {classifyDocument,documentLimit,normalizeDocName,archivePatch,restorePatch,canScheduleCare,allowSurpriseMemory,groupTimeline,memoryBookHtml} from '../utils/lifeModel.mjs';
 test('documents: MIME, file size and executable/invalid signatures rejected',()=>{
   const pdf=new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31]);
@@ -49,7 +49,7 @@ test('archive reconciliation cancels a single animal without removing the compan
  const now=new Date('2026-01-01T10:00:00Z');
  const animals=[{id:'a',care_paused:false},{id:'b',...archivePatch('memorial',now)}];
  const reminders=animals.map(a=>({id:'reminder-'+a.id,animal_id:a.id,title:'Soin',due_date:'2026-01-03T10:00:00Z'}));
- const old=notificationPlan(reminders,now).map((item,i)=>({identifier:String(i),content:{data:{userId:'synthetic',animal:item.animal,animalId:item.animalId,scheduleKey:item.key,label:item.title}}}));
+ const old=notificationPlan(reminders,now).map((item,i)=>({identifier:String(i),content:notificationContent(item,'synthetic')}));
  const allowed=new Set(animals.filter(canScheduleCare).map(a=>a.id));
  const next=notificationPlan(reminders.filter(r=>allowed.has(r.animal_id)),now);
  const diff=reconcilePlan(next,old,'synthetic');

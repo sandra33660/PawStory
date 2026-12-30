@@ -46,12 +46,21 @@ export function notificationPlan(reminders, now = new Date(), cap = 60) {
   return plan.sort((a,b)=>a.date-b.date || a.key.localeCompare(b.key)).slice(0,cap);
 }
 
+export const notificationPrivacyVersion=3;
+export function notificationContent(item,userId){
+ return {
+  title:item.kind==='before'?'PawStory · rappel demain':'PawStory · rappel santé',
+  body:'Ouvrez PawStory pour consulter votre carnet.',
+  sound:true,
+  data:{privacyVersion:notificationPrivacyVersion,userId,reminderId:item.reminderId,scheduleKey:item.key,animalId:item.animalId}
+ };
+}
 export function reconcilePlan(plan,existing,userId){
   const wanted=new Map(plan.map(item=>[item.key,item]));
   const kept=new Set(),cancel=[];
   for(const item of existing){
     const data=item.content.data||{},desired=wanted.get(data.scheduleKey);
-    if(data.userId===userId&&desired&&data.label===desired.title&&data.animal===desired.animal&&(data.animalId||null)===desired.animalId&&!kept.has(data.scheduleKey))kept.add(data.scheduleKey);
+    if(data.privacyVersion===notificationPrivacyVersion&&data.userId===userId&&desired&&(data.animalId||null)===desired.animalId&&item.content.body==='Ouvrez PawStory pour consulter votre carnet.'&&!('label' in data)&&!('animal' in data)&&!kept.has(data.scheduleKey))kept.add(data.scheduleKey);
     else cancel.push(item.identifier);
   }
   return {cancel,schedule:plan.filter(item=>!kept.has(item.key))};

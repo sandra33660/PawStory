@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import { View, TouchableOpacity, ActivityIndicator, Alert, Platform } from 'react-native';
 import { Text, TextInput } from './Typography';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -12,6 +12,8 @@ import {colors} from '../constants/colors';
 const empty=()=>({title:'',kind:documentKinds[0],date:toSupabaseDate(new Date()),asset:null});
 export default function HealthDocuments({animal,userId}){
  const [rows,setRows]=useState([]),[form,setForm]=useState(null),[picker,setPicker]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const mounted=useRef(true),picked=useRef(null),inFlight=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;const asset=picked.current;picked.current=null;discardPickedDocument(asset);};},[]);
  async function load(){
    const {data,error}=await supabase.from('health_documents').select('*').eq('animal_id',animal.id).order('document_date',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false});
    if(error)throw error;
@@ -21,13 +23,13 @@ export default function HealthDocuments({animal,userId}){
    load().then(data=>{if(active)setRows(data);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
    return ()=>{active=false;};
  },[animal.id]);
- async function action(fn){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message||'Action impossible.');}finally{setBusy(false);}}
- const choose=()=>action(async()=>{const file=await chooseDocument();if(file){await discardPickedDocument(form?.asset);setForm(f=>({...f,asset:file,title:(f.title||file.name?.replace(/\.[^.]+$/,'')||'').slice(0,150)}));}});
+ async function action(fn){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(mounted.current)setError(e.message||'Action impossible.');}finally{inFlight.current=false;if(mounted.current)setBusy(false);}}
+ const choose=()=>action(async()=>{const file=await chooseDocument();if(file){if(!mounted.current){await discardPickedDocument(file);return;}await discardPickedDocument(picked.current);if(!mounted.current){await discardPickedDocument(file);return;}picked.current=file;setForm(f=>f?{...f,asset:file,title:(f.title||file.name?.replace(/\.[^.]+$/,'')||'').slice(0,150)}:f);}});
  const save=()=>action(async()=>{
    if(!form.title.trim()||form.title.trim().length>150)throw Error('Indiquez un titre de 1 à 150 caractères.');
    if(!form.asset)throw Error('Choisissez un document.');
    if(form.date&&(!/^\d{4}-\d{2}-\d{2}$/.test(form.date)||toSupabaseDate(localDate(form.date))!==form.date))throw Error('Date invalide.');
-   const doc=await storeDocument({...form,animalId:animal.id,userId});await discardPickedDocument(form.asset);setForm(null);setRows(prev=>[doc,...prev]);
+   const doc=await storeDocument({...form,animalId:animal.id,userId});await discardPickedDocument(form.asset);picked.current=null;if(mounted.current){setForm(null);setRows(prev=>[doc,...prev]);}
  });
  const remove=doc=>Alert.alert('Retirer ce document ?', 'Le fichier et sa fiche seront supprimés de PawStory.',[
    {text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>action(async()=>{await deleteDocument(doc,animal.id);setRows(prev=>prev.filter(r=>r.id!==doc.id));})}
@@ -49,7 +51,7 @@ export default function HealthDocuments({animal,userId}){
      {form.asset?<Text numberOfLines={2} style={{marginVertical:8}}>{form.asset.name||'Fichier choisi'}</Text>:null}
      {button(form.asset?'Remplacer le fichier':'Choisir PDF, JPG ou PNG (max. 10 Mo)',choose)}
      {button('Enregistrer le document',save)}
-     {chip('Annuler',()=>{discardPickedDocument(form.asset);setForm(null);})}
+     {chip('Annuler',()=>{discardPickedDocument(picked.current);picked.current=null;setForm(null);})}
    </View>:button('+ Ajouter un document',()=>setForm(empty()))}
    {rows.map(doc=><View key={String(doc.id)} style={[globalStyles.card,{padding:14,marginTop:8}]}>
      <Text style={{fontWeight:'600',color:colors.textDark}}>{doc.title}</Text>
@@ -59,6 +61,6 @@ export default function HealthDocuments({animal,userId}){
        {chip('Supprimer',()=>remove(doc))}
      </View>
    </View>)}
-   {!loading&&!rows.length?<Text style={{color:colors.textLight,marginTop:8}}>Aucun document enregistré.</Text>:null}
+   {!loading&&!error&&!rows.length?<Text style={{color:colors.textLight,marginTop:8}}>Aucun document enregistré.</Text>:null}
  </View>;
 }
