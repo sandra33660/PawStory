@@ -25,10 +25,15 @@ Deno.serve(async req=>{
     return paths;
   }
   try {
+    // Durable, idempotent fence. On a partial failure do not re-enable the account:
+    // verified users can retry this endpoint, but no stale access token can add data.
+    const {error:beginError}=await service.rpc('begin_pawstory_deletion',{p_user_id:user.id});
+    if(beginError)throw beginError;
     for(const name of ['photos','health-documents']){
       const bucket=service.storage.from(name);
       const paths=await listFiles(bucket,user.id);
       for(let i=0;i<paths.length;i+=100){const {error}=await bucket.remove(paths.slice(i,i+100));if(error)throw error;}
+      if((await listFiles(bucket,user.id)).length)throw new Error('Storage cleanup not confirmed');
     }
     const {error:dbError}=await service.rpc('delete_pawstory_data',{p_user_id:user.id});
     if(dbError)throw dbError;

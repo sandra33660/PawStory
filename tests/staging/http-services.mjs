@@ -97,16 +97,33 @@ rejected(await a.c.storage.from('photos').upload(a.id+'/oversize.png',Buffer.all
 rejected(await a.c.storage.from('health-documents').upload(a.id+'/'+a.animal.id+'/bad.txt',Buffer.from('not pdf'),{contentType:'text/plain'}),'invalid MIME denied');
 rejected(await a.c.from('health_documents').insert({animal_id:a.animal.id,title:'Cross',kind:'Ordonnance',storage_path:b.docPath,file_name:'cross.pdf',mime_type:'application/pdf',byte_size:pdf.length}).select(),'wrong owner document path rejected');
 absent(await a.c.from('health_documents').select('*').eq('id',b.doc.id),'cross document metadata denied');
+rejected(await a.c.storage.from('photos').upload(a.id+'/nested/forbidden.png',png,{contentType:'image/png'}),'nested photo path denied');
 const signedBefore=ok(await a.c.storage.from('photos').createSignedUrl(a.photoPath,60),'pre-deletion signed URL').signedUrl;
 rejected(await a.c.rpc('delete_pawstory_data',{p_user_id:b.id}),'client cannot call privileged deletion RPC');
 // Edge Function validates token; malicious body target B must not override caller A.
 const unauth=await fetch(url+'/functions/v1/delete-account',{method:'POST',headers:{apikey:anon,'Content-Type':'application/json'},body:'{}'});
 check(!unauth.ok,'Edge deletion rejects unauthenticated request');
+const oldToken=ok(await a.c.auth.getSession(),'capture factual synthetic access token').session.access_token;
+rejected(await a.c.rpc('begin_pawstory_deletion',{p_user_id:b.id}),'client cannot initiate privileged erasure fence');
+ok(await admin.rpc('begin_pawstory_deletion',{p_user_id:a.id}),'initiate pending erasure');
+ok(await admin.rpc('begin_pawstory_deletion',{p_user_id:a.id}),'retry pending erasure');
+absent(await a.c.from('animals').select('id'),'pending account cannot read records');
+rejected(await a.c.from('pet_places').insert({user_id:a.id,name:'New',locality:'Zone',category:'park'}),'pending account cannot recreate places');
+rejected(await a.c.storage.from('photos').upload(a.id+'/new.png',png,{contentType:'image/png'}),'pending account cannot upload photos');
+rejected(await a.c.rpc('record_animal_weight',{p_animal_id:a.animal.id,p_weight:12}),'pending account cannot write privileged weight');
+check(ok(await b.c.from('animals').select('id').eq('id',b.animal.id).single(),'other owner while A pending').id===b.animal.id,'pending erasure isolates other owner');
 const removed=ok(await a.c.functions.invoke('delete-account',{body:{p_user_id:b.id,user_id:b.id}}),'Edge function delete caller');
 check(removed.deleted===true,'Edge deletion reports confirmed caller deletion');
 check(!(await fetch(signedBefore)).ok,'previous signed URL unusable after deletion');
 for(const [table,id] of [['animals',a.animal.id],['journal_entries',a.journal.id],['health_reminders',a.reminder.id],['pet_places',a.place.id],['health_documents',a.doc.id]])absent(await admin.from(table).select('*').eq('id',id),'deleted caller row '+table);
 rejected(await client().auth.signInWithPassword({email:a.email,password}),'deleted caller cannot login');
+// A previously issued token may still validate cryptographically; the database verifies
+// actual account existence. Use the real stale token, not a forged token or refreshed session.
+const staleHeaders={apikey:anon,Authorization:'Bearer '+oldToken,'Content-Type':'application/json'};
+const stalePlace=await fetch(url+'/rest/v1/pet_places',{method:'POST',headers:staleHeaders,body:JSON.stringify({user_id:a.id,name:'Stale',locality:'Zone',category:'park'})});
+check(!stalePlace.ok,'old token cannot create a place after erasure');
+const stalePhoto=await fetch(url+'/storage/v1/object/photos/'+a.id+'/stale.png',{method:'POST',headers:{...staleHeaders,'Content-Type':'image/png'},body:png});
+check(!stalePhoto.ok,'old token cannot upload a file after erasure');
 check(ok(await b.c.auth.getUser(),'B after A deleted').user.id===b.id,'other account remains authenticated');
 check(ok(await b.c.from('animals').select('*').eq('id',b.animal.id).single(),'B animal').id===b.animal.id,'other owner rows preserved');
 for(const [bucket,path] of [['photos',b.photoPath],['health-documents',b.docPath]])check(!!ok(await b.c.storage.from(bucket).download(path),'B file after deletion'),'other owner file preserved '+bucket);
