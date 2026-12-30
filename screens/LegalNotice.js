@@ -6,7 +6,7 @@ import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
 
 export default function LegalNotice({ onBack }) {
-  const contact=process.env.EXPO_PUBLIC_SUPPORT_EMAIL||'Contact à valider avant diffusion.';
+  const contact=process.env.EXPO_PUBLIC_SUPPORT_EMAIL||'sandrabrun1103@gmail.com';
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={[globalStyles.header, { backgroundColor: colors.primary }]}>
@@ -19,11 +19,11 @@ export default function LegalNotice({ onBack }) {
 
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         {[
-          ['Éditeur', 'PawStory\nSandra Brun\nContact : '+contact+'\nMentions complètes à valider avant diffusion selon le statut de l’éditeur.'],
+          ['Éditeur', 'PawStory\nSandra Brun\nContact : '+contact+'\nDirection de la publication : Sandra Brun. Service destiné aux propriétaires adultes d’animaux. Mentions complètes à valider avant diffusion selon le statut réel de l’éditeur.'],
           ['Hébergement', 'Supabase · projet configuré pour PawStory\nhttps://supabase.com\nEntité contractuelle et coordonnées de l’hébergeur à confirmer avant publication.'],
-          ['Propriété intellectuelle', 'Les contenus originaux de PawStory sont protégés, sous réserve des droits de tiers et des licences applicables aux composants et polices. Les utilisateurs conservent leurs droits sur les contenus qu’ils ajoutent.'],
-          ['Responsabilité', 'Les guides et liens de PawStory fournissent des repères généraux pour le bien-être animal. L’application n’est pas un vétérinaire, ne réalise pas de diagnostic, de prescription, de conseil de dosage ni de triage automatisé. Les rappels sont des aides à l’organisation, pas une garantie qu’un soin sera effectué à l’heure. En cas de doute, contactez un vétérinaire. Ces indications ne restreignent pas les droits légaux des utilisateurs.'],
-          ['Droit applicable', 'Les présentes mentions légales sont soumises au droit français.'],
+          ['Propriété intellectuelle', 'Les contenus originaux de PawStory sont protégés, sous réserve des droits de tiers et des licences applicables aux composants et polices. Les utilisateurs conservent leurs droits sur les contenus qu’ils ajoutent et autorisent uniquement les opérations techniques nécessaires au carnet, à sa synchronisation et au partage qu’ils choisissent. Aucun partage public automatique ni exploitation publicitaire de leurs contenus.'],
+          ['Responsabilité', 'Les guides et liens de PawStory fournissent des repères généraux pour le bien-être animal. L’application n’est pas un vétérinaire, ne réalise pas de diagnostic, de prescription, de conseil de dosage ni de triage automatisé. Les rappels sont des aides à l’organisation, pas une garantie qu’un soin sera effectué à l’heure : ne vous fiez pas uniquement à l’application pour un soin à heure fixe. En cas de doute, contactez un vétérinaire. Ces indications ne restreignent pas les droits légaux des utilisateurs.'],
+          ['Droit applicable', 'Le droit français est applicable, sous réserve des dispositions impératives protectrices des utilisateurs.'],
         ].map(([title, text]) => (
           <View key={title} style={{ marginBottom: 20 }}>
             <Text style={{ fontSize: 15, fontWeight: '600', color: colors.textDark, marginBottom: 6 }}>{title}</Text>
