@@ -1,0 +1,76 @@
+name: PawStory verified 16K runtime then synthetic AAB (no publication)
+on:
+  push:
+    branches: ['dot/pawstory-aab-verified-runtime']
+permissions:
+  contents: read
+jobs:
+  native-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - name: Confirm hardware acceleration before doing any build work
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/paw-aab-evidence"
+          test -c /dev/kvm
+          # Direct chmod was confirmed to work on the earlier standard runner.
+          sudo chmod a+rw /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle --timeout=10
+          sudo chmod a+rw /dev/kvm
+          ls -l /dev/kvm | tee "$RUNNER_TEMP/paw-aab-evidence/kvm.txt"
+          test -r /dev/kvm && test -w /dev/kvm
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools emulator'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: npm ci
+      - run: npm test
+      - name: Prebuild exact Play application id with no live config
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          npx expo prebuild --platform android --clean --no-install
+          grep -F 'com.sandra33660.pawstory' android/app/build.gradle
+      - name: Verify real 16 KB Android boot, then compile and launch synthetic candidate
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis_ps16k
+          arch: x86_64
+          profile: 'Nexus 6'
+          avd-name: paw16k
+          force-avd-creation: true
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: false
+          disable-animations: true
+          ram-size: 3072M
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          pre-emulator-launch-script: bash tests/verify-16k-avd.sh
+          script: bash tests/smoke-16k-candidate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pawstory-aab-proof-no-distribution
+          path: ${{ runner.temp }}/paw-aab-evidence/
+          retention-days: 7
+          if-no-files-found: warn
