@@ -2,7 +2,7 @@ import React,{useState} from 'react';
 import { View, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { Text } from '../components/Typography';
 import {useAnimals} from '../lib/AnimalContext';
-import {emergencySources,sourcesCheckedOn,dialablePhone} from '../utils/vetGuide.mjs';
+import {emergencySources,emergencySourcesCheckedOn,dialablePhone} from '../utils/vetGuide.mjs';
 import globalStyles from '../styles/global';
 import {colors} from '../constants/colors';
 export default function Emergency({onBack}){
@@ -30,6 +30,6 @@ export default function Emergency({onBack}){
    {action('Voir la source officielle ↗',()=>open(p.url))}
   </View>)}
   {action('Contacts d’urgence officiels en France ↗',()=>open(emergencySources.contacts.url))}
-  <Text style={{color:colors.textMedium,lineHeight:20,marginTop:12}}>Coordonnées et horaires publiés vérifiés le {sourcesCheckedOn.split('-').reverse().join('/')}. Ils peuvent évoluer. Si vous êtes hors de France, utilisez le service vétérinaire d’urgence local. Aucune disponibilité, délai ou prestation n’est garantie. PawStory ne fournit ni diagnostic ni conseil de dosage.</Text>
+  <Text style={{color:colors.textMedium,lineHeight:20,marginTop:12}}>Coordonnées et horaires publiés vérifiés le {emergencySourcesCheckedOn.split('-').reverse().join('/')}. Ils peuvent évoluer ; PawStory ne vérifie pas les disponibilités en direct et ne réalise pas l’appel à votre place. Si vous êtes hors de France, utilisez le service vétérinaire d’urgence local. Aucune disponibilité, délai ou prestation n’est garantie. PawStory ne fournit ni diagnostic ni conseil de dosage.</Text>
  </ScrollView>;
 }

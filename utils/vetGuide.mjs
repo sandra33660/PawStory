@@ -1,6 +1,8 @@
 // Fiches éditoriales informatives, paraphrasées de sources vétérinaires primaires.
 // Pas de diagnostic, de calendrier vaccin/dose, de prescription ni de triage automatisé.
 export const sourcesCheckedOn='2026-12-22';
+// Emergency phone numbers and published opening hours checked separately.
+export const emergencySourcesCheckedOn='2026-12-30';
 const links={
  ministry:{label:'Ministère de l’Agriculture — santé et bien-être',url:'https://agriculture.gouv.fr/comment-garder-son-animal-de-compagnie-en-bonne-sante-et-contribuer-son-bien-etre'},
  nac:{label:'Ministère de l’Agriculture — bien-être des NAC',url:'https://agriculture.gouv.fr/le-bien-etre-et-la-protection-des-nac-nouveaux-animaux-de-compagnie'},

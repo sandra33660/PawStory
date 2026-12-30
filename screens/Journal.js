@@ -144,6 +144,7 @@ export default function Journal(){
     </View>:null}
     {form?<View style={[globalStyles.card,{padding:14}]}>
       <Text style={globalStyles.sectionTitle}>{form.id?'MODIFIER LE SOUVENIR':'NOUVEAU SOUVENIR'}</Text>
+      <Text style={{color:colors.textMedium,lineHeight:20,marginBottom:8}}>Ajoutez uniquement ce qui concerne votre animal. Avant d’importer des photos, vérifiez qu’elles ne révèlent pas d’informations sensibles ou d’autres personnes sans leur accord. Les photos sources peuvent contenir des métadonnées de localisation.</Text>
       <TextInput style={globalStyles.input} value={form.title} onChangeText={title=>setForm(f=>({...f,title}))} placeholder="Titre"/>
       <Text style={{color:colors.textMedium}}>Type de moment</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginVertical:8}}>{timelineKinds.map(kind=><TouchableOpacity key={kind} onPress={()=>setForm(f=>({...f,event_kind:kind}))} accessibilityRole="button" accessibilityState={{selected:form.event_kind===kind}} style={{padding:10,borderRadius:12,backgroundColor:form.event_kind===kind?colors.primary:colors.background}}><Text style={{color:form.event_kind===kind?'white':colors.textDark}}>{kind}</Text></TouchableOpacity>)}</View>

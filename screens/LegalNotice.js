@@ -6,6 +6,7 @@ import globalStyles from '../styles/global';
 import { colors } from '../constants/colors';
 
 export default function LegalNotice({ onBack }) {
+  const contact=process.env.EXPO_PUBLIC_SUPPORT_EMAIL||'Contact à valider avant diffusion.';
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={[globalStyles.header, { backgroundColor: colors.primary }]}>
@@ -18,10 +19,10 @@ export default function LegalNotice({ onBack }) {
 
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         {[
-          ['Éditeur', 'PawStory\nSandra Brun\nEmail : sandrabrun1103@gmail.com'],
-          ['Hébergement', 'Supabase Inc.\n970 Toa Payoh North, Singapour\nhttps://supabase.com'],
-          ['Propriété intellectuelle', 'L\'application PawStory et son contenu sont la propriété exclusive de Sandra Brun. Toute reproduction est interdite sans autorisation.'],
-          ['Responsabilité', 'Les informations fournies par l\'assistant santé sont données à titre indicatif et ne remplacent en aucun cas l\'avis d\'un vétérinaire professionnel.'],
+          ['Éditeur', 'PawStory\nSandra Brun\nContact : '+contact+'\nMentions complètes à valider avant diffusion selon le statut de l’éditeur.'],
+          ['Hébergement', 'Supabase · projet configuré pour PawStory\nhttps://supabase.com\nEntité contractuelle et coordonnées de l’hébergeur à confirmer avant publication.'],
+          ['Propriété intellectuelle', 'Les contenus originaux de PawStory sont protégés, sous réserve des droits de tiers et des licences applicables aux composants et polices. Les utilisateurs conservent leurs droits sur les contenus qu’ils ajoutent.'],
+          ['Responsabilité', 'Les guides et liens de PawStory fournissent des repères généraux pour le bien-être animal. L’application n’est pas un vétérinaire, ne réalise pas de diagnostic, de prescription, de conseil de dosage ni de triage automatisé. Les rappels sont des aides à l’organisation, pas une garantie qu’un soin sera effectué à l’heure. En cas de doute, contactez un vétérinaire. Ces indications ne restreignent pas les droits légaux des utilisateurs.'],
           ['Droit applicable', 'Les présentes mentions légales sont soumises au droit français.'],
         ].map(([title, text]) => (
           <View key={title} style={{ marginBottom: 20 }}>

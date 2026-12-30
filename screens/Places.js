@@ -77,8 +77,9 @@ export default function Places(){
  const centerControls=()=> <View style={[globalStyles.card,{padding:12,marginTop:10}]}>
    <Text accessibilityRole="header" style={globalStyles.sectionTitle}>Périmètre de recherche</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap'}}>{radiusChoices.map(r=>chip(r+' km',()=>setRadiusKm(r),r===radiusKm))}</View>
-   {chip('Utiliser ma position actuelle (approximative)',gps,centerSource==='gps')}
-   {discoveryPoint?<><Text style={{color:colors.textDark,marginVertical:6}}>{centerSource==='gps'?'Position actuelle approximative':'Centre manuel approximatif'} : {discoveryPoint.latitude}, {discoveryPoint.longitude}. Conservé seulement sur cet écran.</Text>{chip('Effacer le centre',clearCenter)}</>:<Text style={{color:colors.textMedium,lineHeight:20}}>Sans coordonnées, vous pouvez rechercher autour d’une ville ; le filtre de distance des lieux privés nécessite un centre.</Text>}
+   <Text style={{color:colors.textMedium,lineHeight:20}}>La localisation est facultative. Le téléphone peut fournir une position précise ; PawStory arrondit ses coordonnées à trois décimales. Vous pouvez utiliser une ville ou un centre saisi manuellement.</Text>
+   {chip('Utiliser ma position actuelle (repère arrondi)',gps,centerSource==='gps')}
+   {discoveryPoint?<><Text style={{color:colors.textDark,marginVertical:6}}>{centerSource==='gps'?'Position actuelle arrondie':'Centre manuel arrondi'} : {discoveryPoint.latitude}, {discoveryPoint.longitude}. Conservé seulement sur cet écran.</Text>{chip('Effacer le centre',clearCenter)}</>:<Text style={{color:colors.textMedium,lineHeight:20}}>Sans coordonnées, vous pouvez rechercher autour d’une ville ; le filtre de distance des lieux privés nécessite un centre.</Text>}
    {chip(manualOpen?'Masquer les coordonnées manuelles':'Choisir un centre par coordonnées',()=>setManualOpen(v=>!v))}
    {manualOpen?<View style={{marginTop:8}}>
      <TextInput value={manualLat} onChangeText={setManualLat} placeholder="Latitude du centre" accessibilityLabel="Latitude du centre" style={globalStyles.input}/>
@@ -106,7 +107,7 @@ export default function Places(){
     <Text style={{color:colors.textDark,lineHeight:20,marginBottom:8}}>{selectedCategory?.hint}</Text>
     <TextInput value={locality} onChangeText={value=>{setLocality(value);clearCenter();}} maxLength={160} placeholder="Ville, zone ou lieu" accessibilityLabel="Ville, zone ou lieu de recherche" style={globalStyles.input}/>
     {centerControls()}
-    <Text style={{color:colors.textMedium,lineHeight:20,marginTop:8}}>Google Maps reçoit le rayon souhaité mais peut afficher des résultats au-delà. OpenStreetMap ouvre une zone approximative autour du centre, sans filtre d’accueil ni de distance. Seul un clic vers une carte transmet la ville ou le centre au fournisseur. Aucun résultat n’est importé.</Text>
+    <Text style={{color:colors.textMedium,lineHeight:20,marginTop:8}}>Google Maps reçoit le rayon souhaité mais peut afficher des résultats au-delà. OpenStreetMap ouvre une zone approximative autour du centre, sans filtre d’accueil ni de distance. Ouvrir une carte externe transmet au fournisseur la ville ou le repère choisi, selon ses propres règles de confidentialité. Aucun résultat n’est importé.</Text>
     {locality.trim()||discoveryPoint?<Text style={{color:colors.textMedium,lineHeight:20,marginTop:8}} accessibilityLabel={'Recherche Google Maps : '+mapSearchTerms(category,locality,searchOptions)}>Recherche Google Maps : {mapSearchTerms(category,locality,searchOptions)}</Text>:null}
     {button('Chercher des pistes dans Google Maps',()=>search('google'))}
     {button(discoveryPoint?'Ouvrir la zone sur OpenStreetMap (sans filtre)':'Ouvrir la localité sur OpenStreetMap (sans filtre)',()=>search('osm'))}
@@ -138,7 +139,7 @@ export default function Places(){
     {chip(favorites?'Afficher tous les lieux':'Afficher uniquement mes favoris',()=>setFavorites(v=>!v),favorites)}
     {!form?centerControls():null}
     {!form?chip(nearby?'Désactiver le filtre de distance':'Filtrer les lieux dans un rayon de '+radiusKm+' km',()=>{if(!discoveryPoint){setError('Choisissez une position ou un centre par coordonnées pour calculer les distances.');return;}setError('');setNearby(v=>!v);},nearby):null}
-    {radiusResult?<Text accessibilityRole="header" style={{fontWeight:'600',color:colors.textDark,marginTop:10}}>Lieux dans un rayon de {radiusKm} km · {radiusResult.within.length} trouvé(s) · {radiusResult.outsideCount} hors périmètre. Distances à vol d’oiseau depuis le centre approximatif.</Text>:null}
+    {radiusResult?<Text accessibilityRole="header" style={{fontWeight:'600',color:colors.textDark,marginTop:10}}>Lieux dans un rayon de {radiusKm} km · {radiusResult.within.length} trouvé(s) · {radiusResult.outsideCount} hors périmètre. Distances à vol d’oiseau depuis le centre arrondi.</Text>:null}
     {visible.map(rowCard)}
     {radiusResult&&radiusResult.unknown.length?<><Text accessibilityRole="header" style={{fontWeight:'600',color:colors.textDark,marginTop:12}}>Distance inconnue · {radiusResult.unknown.length} lieu(x) sans repère</Text><Text style={{color:colors.textMedium}}>Ces lieux ne sont pas inclus dans le périmètre. Vous pouvez ajouter leurs coordonnées depuis Modifier.</Text>{radiusResult.unknown.map(rowCard)}</>:null}
     {!visible.length&&!loading?<Text style={{color:colors.textMedium,marginVertical:12}}>{radiusResult?'Aucun lieu avec coordonnées dans ce périmètre.':'Aucun lieu dans cette liste.'}</Text>:null}
