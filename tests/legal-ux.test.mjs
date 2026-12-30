@@ -21,7 +21,7 @@ test('No non-existent veterinary assistant or unsupported hosting address; show 
  assert.doesNotMatch(legal,/assistant santé|970 Toa Payoh/);
  assert.match(legal,/ne réalise pas de diagnostic/);
  assert.match(policy,/https:\/\/www.cnil.fr\//);
- assert.match(policy,/droit d’introduire une réclamation/i);
+ assert.match(policy,/vous pouvez adresser une réclamation à la CNIL/i);
 });
 test('Private import guidance avoids human health information and unnecessary third-party data',()=>{
  assert.match(src('components/HealthDocuments.js'),/pas de données de santé humaines/);
