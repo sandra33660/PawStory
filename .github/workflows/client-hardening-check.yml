@@ -1,7 +1,7 @@
 name: PawStory client hardening (no distribution)
 on:
   push:
-    branches: ['dot/pawstory-client-hardening']
+    branches: ['dot/pawstory-client-hardening','dot/pawstory-client-disclosures']
   workflow_dispatch:
 permissions:
   contents: read

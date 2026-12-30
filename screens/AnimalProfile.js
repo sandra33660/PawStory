@@ -37,7 +37,8 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
       payload.birthdate=form.birthdate||null;
       const result=creating?await supabase.from('animals').insert({...payload,user_id:userId}).select().single():await supabase.from('animals').update(payload).eq('id',animal.id).eq('user_id',userId).select().single();
       if(result.error)throw result.error;
-      await refresh(result.data.id);cancel();
+      cancel();
+      try{await refresh(result.data.id);}catch{setError('Fiche enregistrée, actualisation non confirmée. Réessayez le chargement.');}
     }catch(e){setError(e.message);}finally{inFlight.current=false;setBusy(false);}
   };
   const changePhoto=async()=>{
@@ -111,6 +112,7 @@ export default function AnimalProfile({onGuide,onJournal,forceCreate,onCreateDon
         {animal.photo_display?<Image source={{uri:animal.photo_display}} style={{width:110,height:110,borderRadius:55}}/>:<View style={[globalStyles.emblem,{width:110,height:110,borderRadius:55,marginBottom:8}]}><LineIcon name="paw" size={42}/></View>}
         <Text style={{color:colors.primary,textAlign:'center'}}>Modifier la photo</Text>
       </TouchableOpacity>
+      <Text style={{color:colors.textMedium,fontSize:13,textAlign:'center',marginTop:8}}>Choisissez une photo de votre compagnon. Évitez les documents humains, les informations sensibles et les personnes sans leur accord.</Text>
       <Text style={[globalStyles.title,{textAlign:'center',marginTop:8}]}>{animal.name}</Text><Text style={{textAlign:'center',marginBottom:16}}>{animal.species}{animal.archived_at?' · Profil archivé':(' · '+currentAge(animal.birthdate))}</Text>
       {fields.filter(([,k])=>animal[k]!=null&&animal[k]!=='').map(([label,key])=><View key={key} style={globalStyles.infoCard}><View><Text style={globalStyles.infoLabel}>{label}</Text><Text style={globalStyles.infoValue}>{animal[key]}{key==='weight'?' kg':''}</Text></View></View>)}
       {animal.birthdate?<View style={globalStyles.infoCard}><Text>Date de naissance : {formatDateFR(animal.birthdate)}</Text></View>:null}

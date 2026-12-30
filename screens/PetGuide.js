@@ -19,7 +19,7 @@ export default function PetGuide({onBack,onEmergency}){
   </View>
   <ScrollView contentContainerStyle={{padding:20,paddingBottom:36}}>
     {error?<Text accessibilityRole="alert" style={{color:colors.urgent}}>{error}</Text>:null}
-    <Text style={{color:colors.textDark,lineHeight:22,marginBottom:12}}>Repères de bien-être et questions de consultation, pas de diagnostic ni de traitement. Un changement qui vous inquiète mérite un appel au vétérinaire.</Text>
+    <Text style={{color:colors.textDark,lineHeight:22,marginBottom:12}}>Repères généraux de bien-être et questions à poser au vétérinaire. Ce guide n'évalue pas la santé de votre animal, ne pose aucun diagnostic, ne prescrit aucun traitement ni dosage. Un changement qui vous inquiète mérite un appel au vétérinaire, même s’il n’est pas décrit ici.</Text>
     {button('Besoin d’une aide vétérinaire / urgence',onEmergency)}
     {!guide?<>{Object.entries(guideData).map(([name,value])=><TouchableOpacity key={name} onPress={()=>setSpecies(name)} accessibilityRole="button" style={[globalStyles.card,{padding:16,flexDirection:'row',alignItems:'center',gap:12}]}><LineIcon name="book-open" size={25}/><Text style={{fontWeight:'600',fontSize:18,color:colors.textDark}}>{name}</Text></TouchableOpacity>)}</>:<>
       <Text style={{color:colors.textMedium,lineHeight:22,marginBottom:10}}>{guide.summary}</Text>

@@ -69,7 +69,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PawStory utilise votre position seulement lorsque vous choisissez d’ajouter un repère approximatif.",
+          "locationWhenInUsePermission": "PawStory utilise votre position uniquement à votre demande pour votre recherche ou un repère de carte. Le téléphone peut fournir une position précise ; les coordonnées automatiques sont arrondies.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false,
